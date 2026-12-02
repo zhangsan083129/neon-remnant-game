@@ -1,0 +1,31 @@
+{
+  "name": "neon-remnant",
+  "private": true,
+  "version": "1.0.0",
+  "description": "NEON REMNANT // 霓虹残响 — 2D Cyber-Samurai Action Roguelite",
+  "author": "NEON REMNANT Studio",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "icons": "node scripts/generate-icons.mjs",
+    "electron:dev": "npm run build && electron .",
+    "dist:win": "npm run icons && npm run build && electron-builder --win",
+    "dist:linux": "npm run icons && npm run build && electron-builder --linux",
+    "dist:linux:targz": "npm run icons && npm run build && electron-builder --linux tar.gz",
+    "cap:sync": "npm run icons && npm run build && cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.11"
+  }
+}

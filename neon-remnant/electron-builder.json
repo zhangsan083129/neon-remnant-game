@@ -1,0 +1,50 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.neonremnant.game",
+  "productName": "NEON REMNANT",
+  "copyright": "Copyright © 2026 NEON REMNANT",
+  "asar": true,
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "build/icon.png",
+    "package.json"
+  ],
+  "win": {
+    "icon": "build/icon.ico",
+    "artifactName": "NeonRemnant-v${version}-Windows-${arch}.${ext}",
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      },
+      {
+        "target": "dir",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "portable": {
+    "artifactName": "NeonRemnant-v${version}-Windows-${arch}.exe"
+  },
+  "linux": {
+    "icon": "build/icon.png",
+    "category": "Game",
+    "executableName": "neon-remnant",
+    "artifactName": "NeonRemnant-v${version}-Linux-${arch}.${ext}",
+    "target": [
+      {
+        "target": "AppImage",
+        "arch": ["x64"]
+      },
+      {
+        "target": "tar.gz",
+        "arch": ["x64"]
+      }
+    ]
+  }
+}

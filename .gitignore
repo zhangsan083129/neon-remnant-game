@@ -1,0 +1,36 @@
+# Dependencies & Build Outputs
+node_modules/
+neon-remnant/node_modules/
+neon-remnant/dist/
+neon-remnant/release/
+
+# Local Distribution Packages & Legacy Backups (keep repo lightweight)
+NEON_REMNANT_v1.0.0_成品发布包/
+_backup_originals/
+.wrangler/
+*.zip
+*.tar.gz
+*.exe
+*.AppImage
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+
+# Android Gradle & Local Build Artifacts (preserve gradle-wrapper.jar!)
+neon-remnant/android/.gradle/
+neon-remnant/android/build/
+neon-remnant/android/app/build/
+neon-remnant/android/local.properties
+neon-remnant/android/capacitor-cordova-android-plugins/
+neon-remnant/android/app/src/main/assets/public/
+neon-remnant/android/app/src/main/assets/capacitor.config.json
+neon-remnant/android/app/src/main/assets/capacitor.plugins.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

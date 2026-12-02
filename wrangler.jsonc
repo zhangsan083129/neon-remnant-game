@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ohto-ai",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-25",
+  "assets": {
+    "directory": "./ohto-ai-fansite",
+    "binding": "ASSETS",
+    "run_worker_first": ["/assets/*"]
+  }
+}

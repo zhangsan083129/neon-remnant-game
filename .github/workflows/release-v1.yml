@@ -1,0 +1,188 @@
+name: Release v1.0.0 (Windows / Linux / Android)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x64 Standalone (.exe)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: neon-remnant
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: neon-remnant/package-lock.json
+
+      - name: Install dependencies
+        run: npm install --registry=https://registry.npmjs.org --no-audit --no-fund
+
+      - name: Typecheck & build standalone Windows portable .exe
+        run: npm run typecheck && npm run dist:win
+
+      - name: Upload Windows Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonRemnant-v1.0.0-Windows-x64
+          path: neon-remnant/release/NeonRemnant-v1.0.0-Windows-x64.exe
+          if-no-files-found: error
+
+  build-linux:
+    name: Linux x86_64 Standalone (AppImage + tar.gz)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: neon-remnant
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: neon-remnant/package-lock.json
+
+      - name: Install dependencies
+        run: npm install --registry=https://registry.npmjs.org --no-audit --no-fund
+
+      - name: Typecheck & build standalone Linux AppImage + tar.gz
+        run: npm run typecheck && npm run dist:linux
+
+      - name: Normalize Linux artifact names
+        run: |
+          if [ -f release/NeonRemnant-v1.0.0-Linux-x64.AppImage ]; then
+            cp -f release/NeonRemnant-v1.0.0-Linux-x64.AppImage release/NeonRemnant-v1.0.0-Linux-x86_64.AppImage
+          fi
+          if [ -f release/NeonRemnant-v1.0.0-Linux-x64.tar.gz ]; then
+            cp -f release/NeonRemnant-v1.0.0-Linux-x64.tar.gz release/NeonRemnant-v1.0.0-Linux-x86_64.tar.gz
+          fi
+
+      - name: Upload Linux Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonRemnant-v1.0.0-Linux-x86_64
+          path: |
+            neon-remnant/release/NeonRemnant-v1.0.0-Linux-x86_64.AppImage
+            neon-remnant/release/NeonRemnant-v1.0.0-Linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  build-android:
+    name: Android Standalone Signed APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: neon-remnant
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: neon-remnant/package-lock.json
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install --registry=https://registry.npmjs.org --no-audit --no-fund
+
+      - name: Generate icons, build web bundle & sync Capacitor Android
+        run: npm run cap:sync
+
+      - name: Prepare Release Keystore (from Secret or Ephemeral Official Key)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > android/neon-remnant-release.jks
+          else
+            keytool -genkeypair -v \
+              -keystore android/neon-remnant-release.jks \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias "${KEY_ALIAS:-neonremnant}" \
+              -storepass "${KEYSTORE_PASS:-NeonRemnantV1Release!}" \
+              -keypass "${KEY_PASS:-${KEYSTORE_PASS:-NeonRemnantV1Release!}}" \
+              -dname "CN=NeonRemnant, OU=Game, O=NeonRemnant, L=CyberCity, S=Sector09, C=CN"
+          fi
+
+      - name: Compile & V1+V2 Sign Android Release APK
+        env:
+          NEON_KEYSTORE_PATH: ${{ github.workspace }}/neon-remnant/android/neon-remnant-release.jks
+          NEON_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'NeonRemnantV1Release!' }}
+          NEON_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'neonremnant' }}
+          NEON_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || 'NeonRemnantV1Release!' }}
+        run: |
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon
+          mkdir -p ../release
+          cp -f app/build/outputs/apk/release/app-release.apk ../release/NeonRemnant-v1.0.0-Android.apk
+
+      - name: Upload Android Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonRemnant-v1.0.0-Android
+          path: neon-remnant/release/NeonRemnant-v1.0.0-Android.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release (on v* tag)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Attach v1.0.0 standalone packages to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "NEON REMNANT v1.0.0 // 霓虹残响 首个正式版"
+          body: |
+            ## NEON REMNANT（霓虹残响）v1.0.0 首个正式版
+
+            - **Windows (x64)**：`NeonRemnant-v1.0.0-Windows-x64.exe`（绿色单文件，双击即玩，支持 F11/Alt+Enter 全屏）
+            - **Linux (x86_64)**：`NeonRemnant-v1.0.0-Linux-x86_64.AppImage` 与 `.tar.gz`
+            - **Android (APK)**：`NeonRemnant-v1.0.0-Android.apk`（已 V1+V2 正式签名，直接安装横屏即玩）
+
+            ### 核心特性
+            - 内置「菜就多练」作弊模式（标题页/暂停菜单【系统设置】开启：全 28 芯片满层 + 4 大共鸣 + 全锻造 + 三阶满月蓄力奥义 + 1 HP 锁血，零局外收益隔离）
+            - 全面屏手机横屏触控深度优化（安全区解耦、三档触控按键缩放、顶栏暂停键避让、原生震动、物理返回键防误退、切后台自动暂停与音频挂起）
+          files: |
+            artifacts/NeonRemnant-v1.0.0-Windows-x64.exe
+            artifacts/NeonRemnant-v1.0.0-Linux-x86_64.AppImage
+            artifacts/NeonRemnant-v1.0.0-Linux-x86_64.tar.gz
+            artifacts/NeonRemnant-v1.0.0-Android.apk
