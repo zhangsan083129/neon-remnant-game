@@ -26,7 +26,7 @@ export function showCheatEnableConfirm(
         <div class="nr-cheat-list">
           <div class="nr-cheat-item">
             <span class="nr-cheat-dot nr-cheat-dot--cyan">◆</span>
-            <span>立即解锁全机动能力、全部 <strong>28 枚核心芯片满层</strong>、<strong>4 大双芯共鸣</strong>、全部武器重铸词条、双武器 <strong>Lv.5</strong> 与三阶满月蓄力奥义（局内补给碎片 9999）。</span>
+            <span>立即解锁全机动能力、全部 <strong>28 枚核心芯片满层</strong>、<strong>4 大双芯共鸣</strong>、全部武器重铸词条、双武器 <strong>Lv.4</strong> 与三阶满月蓄力奥义（局内补给碎片 9999）。</span>
           </div>
           <div class="nr-cheat-item">
             <span class="nr-cheat-dot nr-cheat-dot--amber">◆</span>

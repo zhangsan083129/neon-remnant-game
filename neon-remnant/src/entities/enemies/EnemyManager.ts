@@ -128,6 +128,7 @@ export class EnemyManager {
   // v5.0 Storm Overload: global per-enemy cooldown for dash_arc ticks + hit counter for small arc chain
   private enemyDashArcCooldown = new Map<string, number>();
   private stormOverloadArcHitCounter = 0;
+  private hammerThunderCooldown = 0;
 
   private pendingWaveSpawns = new Map<number, EnemySpawnPoint[]>();
   private activeWaveBeacons: ActiveWaveBeacon[] = [];
@@ -189,6 +190,12 @@ export class EnemyManager {
       },
       set stormOverloadArcHitCounter(v) {
         self.stormOverloadArcHitCounter = v;
+      },
+      get hammerThunderCooldown() {
+        return self.hammerThunderCooldown;
+      },
+      set hammerThunderCooldown(v) {
+        self.hammerThunderCooldown = v;
       },
       pendingWaveSpawns: this.pendingWaveSpawns,
       get activeWaveBeacons() {
@@ -458,6 +465,9 @@ export class EnemyManager {
         }
       }
     }
+    if (this.hammerThunderCooldown > 0) {
+      this.hammerThunderCooldown = Math.max(0, this.hammerThunderCooldown - dt);
+    }
 
     const playerBounds = player.getBounds();
     const playerCenter = player.getCenter();
@@ -703,6 +713,53 @@ export class EnemyManager {
     );
   }
 
+  public configureBossForShowcase(opts: {
+    maxHpMult?: number;
+    hpRatio?: number;
+    forcePhase2?: boolean;
+    staggerRatio?: number;
+    poiseRatio?: number;
+    forcePattern?: number;
+    stateTimer?: number;
+  }): boolean {
+    const boss = this.enemies.find((e) => !e.dead && isBossType(e.type));
+    if (!boss) return false;
+    if (opts.maxHpMult !== undefined && opts.maxHpMult > 0.2) {
+      boss.maxHp = Math.max(100, Math.round(boss.maxHp * opts.maxHpMult));
+      boss.hp = boss.maxHp;
+    }
+    if (opts.hpRatio !== undefined) {
+      boss.hp = Math.max(1, Math.round(boss.maxHp * Math.max(0.05, Math.min(1, opts.hpRatio))));
+    }
+    if (opts.forcePhase2 && boss.bossPhase !== 2) {
+      boss.bossPhase = 2;
+      if (boss.type === 'boss_seraph') boss.wingsActive = true;
+      const c = getCenterOf(boss);
+      this.bus.emit('boss:phase_change', {
+        bossId: boss.id,
+        bossType: boss.type,
+        phase: 2,
+        x: c.x,
+        y: c.y,
+      });
+    }
+    if (opts.staggerRatio !== undefined && boss.staggerMax > 0) {
+      boss.staggerGauge = Math.round(boss.staggerMax * Math.max(0, Math.min(0.98, opts.staggerRatio)));
+    }
+    if (opts.poiseRatio !== undefined && boss.maxPoise > 0) {
+      boss.poise = Math.max(1, Math.round(boss.maxPoise * Math.max(0.02, Math.min(1, opts.poiseRatio))));
+    }
+    if (opts.forcePattern !== undefined) {
+      boss.bossPatternIndex = opts.forcePattern;
+      boss.bossLastPattern = -1;
+    }
+    if (opts.stateTimer !== undefined) {
+      boss.state = 'idle';
+      boss.stateTimer = Math.max(0.05, opts.stateTimer);
+    }
+    return true;
+  }
+
   public clearAll(): void {
     this.enemies = [];
     this.projectiles = [];
@@ -710,6 +767,7 @@ export class EnemyManager {
     this.enemyDashArcCooldown.clear();
     this.swingBossStaggerAccum.clear();
     this.stormOverloadArcHitCounter = 0;
+    this.hammerThunderCooldown = 0;
     this.pendingWaveSpawns.clear();
     this.activeWaveBeacons = [];
     this.currentWave = 1;

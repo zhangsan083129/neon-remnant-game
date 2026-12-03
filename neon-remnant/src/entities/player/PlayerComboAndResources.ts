@@ -603,7 +603,7 @@ export function takeDamage(
 
   const center = getPlayerCenter(p);
 
-  if (triggeredCheatLock) {
+  if (triggeredCheatLock && !p.cheatUndyingSilent) {
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (nowMs - p.lastCheatLockToastMs >= 650) {
       p.lastCheatLockToastMs = nowMs;
@@ -705,6 +705,8 @@ export function takeDamage(
 
   if (p.hp <= 0 && !p.cheatUndying) {
     p.dead = true;
+    p.weaponSwapCooldown = 0;
+    p.morphSwapWindow = 0;
     setAnimState(p, 'dead');
     p.pose = 'dead';
     p.poseFrame = 0;

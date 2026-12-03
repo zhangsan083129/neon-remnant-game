@@ -7,11 +7,13 @@ import {
   JUICE,
   PALETTE,
   POISE_WAKEUP_POISE_DR,
-  TILE_SIZE,
+  computeSoftCappedDamageMult,
 } from '../../core/Config';
-import type { ComputedBuildModifiers, Direction } from '../../types/game';
+import type { ComputedBuildModifiers } from '../../types/game';
 import type { Player } from '../Player';
 import {
+  triggerHammerSkyLightning,
+  triggerPoiseBreakNova,
   tryHandleParryStanceHit,
   tryHandleRiotShieldHit,
   tryHandleSporeLaunch,
@@ -164,54 +166,87 @@ export function damageEnemy(
   const hasRailCataclysm = synergies.includes('rail_cataclysm');
   const isHammerHit = opts.hitbox?.weaponId === 'rail_hammer' || opts.isHeavy;
 
-  // Crit determination (guaranteed weapon crit -> parry shatter -> roller exposed -> sky_phantom air -> postDash -> critChance)
+  // v1.1 Crit determination (secondary procs NEVER re-crit; sky_phantom adds +22% air crit chance; global 75% cap)
   const isRollerExposed =
     enemy.type === 'voltaic_roller' && enemy.state === 'stunned' && enemy.rollerExposed;
-  let isCrit =
-    opts.guaranteedCrit ||
-    isRollerExposed ||
-    parryShattered ||
-    (opts.canTriggerProcs && isPlayerAirborne && hasSkyPhantom);
-  if (!isCrit && opts.canTriggerProcs) {
-    if (player.consumePostDashCrit()) {
-      isCrit = true;
-      if (opts.hitbox) {
-        opts.hitbox.isCrit = true;
+  const isSecondaryProc = Boolean(opts.isSecondaryProc);
+  let isCrit = false;
+  if (!isSecondaryProc) {
+    isCrit = Boolean(opts.guaranteedCrit || isRollerExposed || parryShattered);
+    if (!isCrit && opts.canTriggerProcs) {
+      if (player.consumePostDashCrit()) {
+        isCrit = true;
+        if (opts.hitbox) {
+          opts.hitbox.isCrit = true;
+        }
+      } else {
+        const effectiveCritChance = Math.min(
+          COMBAT.CRIT_CHANCE_CAP,
+          modifiers.critChance +
+            (opts.bonusCritChance ?? 0) +
+            (isPlayerAirborne && hasSkyPhantom ? 0.22 : 0),
+        );
+        if (Math.random() < effectiveCritChance) {
+          isCrit = true;
+        }
       }
-    } else if (Math.random() < modifiers.critChance) {
-      isCrit = true;
     }
   }
 
-  // Damage multipliers: Aegis reduction, air combo, shard greed, aegis_juggernaut, backstab, crit, Boss stagger & poise vuln
+  // v1.1 Unified Additive Damage Bonus Pool + Smooth Diminishing Soft Cap (<=+100% full, overflow 0.45x, cap 2.75x)
   let dmg = opts.rawDamage;
   if (aegisReduced) {
     dmg *= 1 - COMBAT.AEGIS_SHIELD_LIGHT_REDUCTION;
   }
-  if (isPlayerAirborne && modifiers.airComboDamageBonus > 0) {
-    dmg *= 1 + modifiers.airComboDamageBonus;
-  }
-  if (modifiers.shardGreedBonusPer50 > 0 && playerSnap.shards >= 50) {
-    const greedBonus = Math.min(
-      0.8,
-      Math.floor(playerSnap.shards / 50) * modifiers.shardGreedBonusPer50,
-    );
-    dmg *= 1 + greedBonus;
-  }
-  if (hasAegisJuggernaut && playerSnap.shield > 0) {
-    dmg *= 1.25;
+  const appliedBackstab = !isSecondaryProc && isBackstab && modifiers.backstabBonus > 0;
+  if (!isSecondaryProc && !opts.isDeflected) {
+    let bonusPool = modifiers.damageMult - 1;
+    if (opts.isChargeAttack && modifiers.chargeDamageBonus > 0) {
+      bonusPool += modifiers.chargeDamageBonus;
+    }
+    if (opts.isMorphAttack && modifiers.morphAttackBonus > 0) {
+      bonusPool += modifiers.morphAttackBonus;
+    }
+    if (
+      (opts.attackDir === 'down' || opts.hitbox?.attackDir === 'down') &&
+      modifiers.pogoDamageBonus > 0
+    ) {
+      bonusPool += modifiers.pogoDamageBonus;
+    }
+    if (isPlayerAirborne && modifiers.airComboDamageBonus > 0) {
+      bonusPool += modifiers.airComboDamageBonus;
+    }
+    if (appliedBackstab) {
+      bonusPool += modifiers.backstabBonus;
+    }
+    if (modifiers.shardGreedBonusPer50 > 0 && playerSnap.shards >= 50) {
+      bonusPool += Math.min(
+        0.8,
+        Math.floor(playerSnap.shards / 50) * modifiers.shardGreedBonusPer50,
+      );
+    }
+    if (hasAegisJuggernaut && playerSnap.shield > 0) {
+      bonusPool += 0.18;
+    }
+    const activeModsForDmg = opts.activeWeaponMods ?? ctx.lastActiveWeaponMods;
+    if (
+      activeModsForDmg?.has('blade_crimson_iai') &&
+      (opts.hitbox?.isDashSlash ||
+        opts.hitbox?.slashStyle === 'blade_charge_cleave' ||
+        opts.hitbox?.slashStyle === 'blade_charge_cleave_lv3')
+    ) {
+      bonusPool += 0.25;
+    }
+    if (opts.bonusDamagePct) {
+      bonusPool += opts.bonusDamagePct;
+    }
+    dmg *= computeSoftCappedDamageMult(bonusPool);
   }
   if (parryShattered) {
     dmg *= 1.25;
   }
-  const appliedBackstab = isBackstab && modifiers.backstabBonus > 0;
-  if (appliedBackstab) {
-    dmg *= 1 + modifiers.backstabBonus;
-  }
-  if (isCrit) {
-    const effectiveCritMult =
-      modifiers.critDamageMult + (isPlayerAirborne && hasSkyPhantom ? 0.25 : 0);
-    dmg *= effectiveCritMult;
+  if (!isSecondaryProc && isCrit) {
+    dmg *= Math.min(COMBAT.CRIT_DAMAGE_CAP, modifiers.critDamageMult);
   }
   if (bossFlag && enemy.state === 'staggered') {
     dmg *= COMBAT.BOSS_STAGGER_DAMAGE_MULT;
@@ -253,7 +288,7 @@ export function damageEnemy(
     poiseDmg *= modifiers.hammerPoiseMult;
   }
   if (hasAegisJuggernaut && playerSnap.shield > 0) {
-    poiseDmg *= 1.35;
+    poiseDmg *= 1.22;
   }
   // v7.0 Poise Wakeup Hyperarmor: incoming poise damage reduced by 80%
   if (wakeupHyperarmor) {
@@ -358,6 +393,7 @@ export function damageEnemy(
     !opts.isMorphAttack &&
     !shieldBroken;
   const hitstunImmune = overloadArmorActive || wakeupHyperarmor;
+  let lightWakeupTriggered = false;
 
   if (!bossFlag && enemy.hp > 0 && !parryShattered) {
     if (opts.noHitstun) {
@@ -382,32 +418,66 @@ export function damageEnemy(
       enemy.poiseRegenDelay = COMBAT.ENEMY_POISE_REGEN_DELAY_SEC;
 
       if (!hitstunImmune) {
-        // Light/Medium Enemies: immediately cancel any active telegraph, full combo hitstun!
-        const wasTelegraphing =
-          enemy.telegraphTimer > 0 ||
-          enemy.telegraphType !== undefined ||
-          enemy.state === 'telegraph' ||
-          enemy.state === 'aim' ||
-          enemy.state === 'blink_telegraph' ||
-          enemy.state === 'blink' ||
-          enemy.state === 'pulse_telegraph' ||
-          enemy.state === 'cast_telegraph' ||
-          enemy.state === 'anti_air_telegraph';
+        enemy.consecutiveHitstunHits += 1;
+        enemy.hitstunChainResetTimer = COMBAT.HITSTUN_CHAIN_RESET_SEC;
 
-        if (wasTelegraphing) {
+        if (enemy.consecutiveHitstunHits >= COMBAT.LIGHT_ENEMY_HITSTUN_LIMIT) {
+          // v1.1 Anti-stunlock: 4 consecutive hitstuns immediately trigger 1.05s wakeup hyperarmor counter/disengage!
+          enemy.hitStunTimer = 0;
+          enemy.poiseBrokenTimer = 0;
+          if (ctx.currentRoom) {
+            ctx.triggerPoiseWakeup(
+              enemy,
+              ctx.currentRoom,
+              player.getCenter(),
+              !player.isDead(),
+            );
+          }
+          lightWakeupTriggered = true;
+        } else if (enemy.poise <= 0 && enemy.poiseBrokenTimer <= 0) {
+          // Poise bar depleted on light/medium enemy -> brief poise-break stun, recovering into triggerPoiseWakeup!
+          poiseBroken = true;
           ctx.clearEnemyTelegraph(enemy);
+          enemy.phaseAlpha = 1;
+          enemy.state = 'stunned';
+          const lightStunSec = Math.min(0.65, COMBAT.ENEMY_POISE_STUN_SEC);
+          enemy.poiseBrokenTimer = lightStunSec;
+          enemy.stateTimer = Math.max(enemy.stateTimer, lightStunSec);
+          enemy.hitStunTimer = 0;
+          enemy.consecutiveHitstunHits = 0;
           enemy.attackCooldown = Math.max(
             enemy.attackCooldown,
             COMBAT.ENEMY_INTERRUPT_COOLDOWN_SEC,
           );
-        }
+          enemy.squash.impulse(1.2, 0.8);
+        } else if (enemy.poiseBrokenTimer <= 0) {
+          // Light/Medium Enemies: cancel active telegraph and apply combo hitstun
+          const wasTelegraphing =
+            enemy.telegraphTimer > 0 ||
+            enemy.telegraphType !== undefined ||
+            enemy.state === 'telegraph' ||
+            enemy.state === 'aim' ||
+            enemy.state === 'blink_telegraph' ||
+            enemy.state === 'blink' ||
+            enemy.state === 'pulse_telegraph' ||
+            enemy.state === 'cast_telegraph' ||
+            enemy.state === 'anti_air_telegraph';
 
-        enemy.phaseAlpha = 1;
-        enemy.state = 'hurt';
-        const stunSec = isStrongHit
-          ? COMBAT.ENEMY_HEAVY_HITSTUN_SEC
-          : COMBAT.ENEMY_LIGHT_HITSTUN_SEC;
-        enemy.hitStunTimer = Math.max(enemy.hitStunTimer, stunSec);
+          if (wasTelegraphing) {
+            ctx.clearEnemyTelegraph(enemy);
+            enemy.attackCooldown = Math.max(
+              enemy.attackCooldown,
+              COMBAT.ENEMY_INTERRUPT_COOLDOWN_SEC,
+            );
+          }
+
+          enemy.phaseAlpha = 1;
+          enemy.state = 'hurt';
+          const stunSec = isStrongHit
+            ? COMBAT.ENEMY_HEAVY_HITSTUN_SEC
+            : COMBAT.ENEMY_LIGHT_HITSTUN_SEC;
+          enemy.hitStunTimer = Math.max(enemy.hitStunTimer, stunSec);
+        }
       }
     } else {
       // Heavy / Armored / Elite Enemies: poise gauge + backstab bonus on Riot Enforcer
@@ -474,9 +544,20 @@ export function damageEnemy(
     enemy.squash.impulse(JUICE.ENEMY_SQUASH_X, JUICE.ENEMY_SQUASH_Y);
   }
 
-  // Smooth knockback scaled by enemy weight/poise (Rail Turret stays bolted; noKnockback skips!)
-  if (opts.noKnockback) {
-    // No knockback velocity impulse
+  // Smooth knockback scaled by enemy weight/poise (v1.1 anti-up-slash ground launch + heavy ground poise lock)
+  const isNormalUpSlashHit = Boolean(
+    opts.hitbox &&
+      (opts.hitbox.slashStyle === 'blade_up_slash' ||
+        opts.hitbox.slashStyle === 'blade_up_slash_alt'),
+  );
+  const isHoverEnemy =
+    enemy.type === 'sniper_drone' ||
+    enemy.type === 'aegis_pylon' ||
+    enemy.type === 'gravity_weaver' ||
+    enemy.type === 'necrotech_medibot';
+
+  if (opts.noKnockback || lightWakeupTriggered) {
+    // Preserve wakeup backstep/telegraph velocity or skip knockback
   } else if (enemy.type === 'rail_turret') {
     enemy.vx = 0;
   } else if (bossFlag) {
@@ -489,25 +570,28 @@ export function damageEnemy(
   } else if (usesHeavyPoise) {
     const kbMult = shieldBroken || poiseBroken ? 0.92 : isBackstab ? 0.65 : 0.35;
     enemy.vx = opts.knockback.x * kbMult;
-    if (opts.knockback.y < 0 && (shieldBroken || poiseBroken)) {
-      enemy.vy = Math.min(enemy.vy, opts.knockback.y * 0.55);
+    // v1.1 Never launch grounded heavy/elite enemies airborne on poise break or up-slash
+    if (!enemy.grounded && !isNormalUpSlashHit && opts.knockback.y < 0 && (shieldBroken || poiseBroken)) {
+      enemy.vy = Math.min(enemy.vy, opts.knockback.y * 0.45);
     }
   } else {
     enemy.vx = opts.knockback.x;
-    if (opts.knockback.y !== 0) {
-      const yScale =
-        enemy.type === 'sniper_drone' ||
-        enemy.type === 'aegis_pylon' ||
-        enemy.type === 'gravity_weaver' ||
-        enemy.type === 'necrotech_medibot'
-          ? 0.65
-          : 0.85;
+    if (isNormalUpSlashHit) {
+      if (!enemy.grounded || isHoverEnemy) {
+        const decayMult = Math.pow(0.55, enemy.consecutiveAirUpSlashHits);
+        enemy.consecutiveAirUpSlashHits += 1;
+        enemy.vy = -65 * decayMult * (isHoverEnemy ? 0.65 : 1);
+      } else {
+        enemy.vy = Math.max(0, enemy.vy);
+      }
+    } else if (opts.knockback.y !== 0) {
+      const yScale = isHoverEnemy ? 0.65 : 0.85;
       enemy.vy = opts.knockback.y * yScale;
     }
   }
 
   // Heavy stun on deflected bullet impact (skipped while poise wakeup hyperarmor is active!)
-  if (opts.isDeflected && !bossFlag && enemy.hp > 0 && !wakeupHyperarmor) {
+  if (opts.isDeflected && !bossFlag && enemy.hp > 0 && !wakeupHyperarmor && !lightWakeupTriggered) {
     enemy.hitStunTimer = Math.max(enemy.hitStunTimer, COMBAT.ENEMY_HEAVY_HITSTUN_SEC);
   }
 
@@ -590,42 +674,9 @@ export function damageEnemy(
       durationMs: 160,
     });
 
-    // v5.0 Poise Break Electromagnetic Nova AOE!
+    // v5.0 / v1.1 Poise Break Electromagnetic Nova AOE (base 18, secondary proc — zero double-dip!)
     if (modifiers.poiseBreakNova > 0 && opts.canTriggerProcs) {
-      const novaDamage = Math.max(8, Math.round(24 * modifiers.poiseBreakNova * modifiers.damageMult));
-      const novaRadius = 90;
-      ctx.bus.emit('combat:poise_nova', {
-        x: center.x,
-        y: center.y,
-        radius: novaRadius,
-        damage: novaDamage,
-      });
-      for (const other of ctx.enemies) {
-        if (other.id === enemy.id || other.dead || other.state === 'volatile_countdown') continue;
-        const oc = getCenterOf(other);
-        if (Math.hypot(oc.x - center.x, oc.y - center.y) <= novaRadius) {
-          const kbDir: Direction = oc.x >= center.x ? 1 : -1;
-          damageEnemy(
-    ctx,
-            other,
-            {
-              rawDamage: novaDamage,
-              knockback: { x: kbDir * 145, y: -95 },
-              hitstopMs: 0,
-              shakeIntensity: 3.5,
-              facing: kbDir,
-              sourceX: center.x,
-              guaranteedCrit: false,
-              breaksShield: false,
-              isHeavy: false,
-              canTriggerProcs: false,
-              poiseDamage: 24,
-            },
-            player,
-            modifiers,
-          );
-        }
-      }
+      triggerPoiseBreakNova(ctx, enemy, center, player, modifiers);
     }
   }
 
@@ -642,67 +693,10 @@ export function damageEnemy(
     player.heal(healAmt);
   }
 
-  // v5.0 Rail Hammer Sky Lightning Strike (Relic / Weapon Mod / rail_cataclysm Synergy!)
+  // v1.1 Rail Hammer Sky Lightning Strike (0.45s ICD, single secondary-proc settlement — zero double-hit/forced-crit!)
   if (isHammerHit && opts.canTriggerProcs) {
     const activeMods = opts.activeWeaponMods ?? ctx.lastActiveWeaponMods;
-    const lightningStacks =
-      modifiers.hammerLightningStacks +
-      (activeMods?.has('hammer_orbital_strike') ? 1 : 0) +
-      (hasRailCataclysm ? 1 : 0);
-    if (lightningStacks > 0) {
-      const strikeDmg = Math.max(
-        14,
-        Math.round((26 + (lightningStacks - 1) * 14) * modifiers.damageMult),
-      );
-      ctx.bus.emit('combat:thunder_strike', {
-        x: center.x,
-        y: center.y,
-        damage: strikeDmg,
-      });
-      ctx.projectiles.push({
-        id: `p_thunder_${++ctx.projSeq}`,
-        owner: 'player',
-        kind: 'thunder_bolt',
-        x: center.x - 16,
-        y: Math.max(TILE_SIZE, enemy.y - 96),
-        vx: 0,
-        vy: 0,
-        w: 32,
-        h: enemy.h + 104,
-        damage: strikeDmg,
-        color: PALETTE.NEON_CYAN,
-        life: 0.24,
-        maxLife: 0.24,
-        piercing: true,
-        breaksShield: true,
-        poiseDamage: 28,
-        staggerPower: 18,
-        hitIds: new Set<string>([enemy.id]),
-      });
-      // Immediate direct bolt impact on struck target too if still alive
-      if (enemy.hp > 0) {
-        damageEnemy(
-    ctx,
-          enemy,
-          {
-            rawDamage: strikeDmg,
-            knockback: { x: opts.facing * 60, y: -40 },
-            hitstopMs: 0,
-            shakeIntensity: 3.5,
-            facing: opts.facing,
-            sourceX: center.x,
-            guaranteedCrit: true,
-            breaksShield: true,
-            isHeavy: false,
-            canTriggerProcs: false,
-            poiseDamage: 20,
-            staggerPower: 14,
-          },
-          player,
-          modifiers,
-        );
-      }
-    }
+    triggerHammerSkyLightning(ctx, enemy, center, player, modifiers, hasRailCataclysm, activeMods);
   }
 
   if (finalHitstop > 0) {

@@ -343,24 +343,38 @@ export function updateFlamePurifier(
           break;
         }
 
-        const desiredFacing: Direction = dx >= 0 ? 1 : -1;
-        if (desiredFacing !== enemy.facing) {
-          if (enemy.turnDelayTimer <= 0) {
-            enemy.turnDelayTimer = 0.25;
-          } else if (enemy.turnDelayTimer <= dt + 0.001) {
-            enemy.facing = desiredFacing;
-            enemy.turnDelayTimer = 0;
+        const overlapOrPointBlank =
+          aabbOverlap(enemy, playerBounds) || (absDx < 18 && absDy < 38);
+        const desiredFacing: Direction =
+          absDx < 10 ? enemy.facing : dx >= 0 ? 1 : -1;
+
+        if (
+          overlapOrPointBlank &&
+          enemy.attackCooldown <= 0 &&
+          enemy.jumpWindupTimer <= 0
+        ) {
+          if (absDx >= 2) {
+            enemy.facing = dx >= 0 ? 1 : -1;
           }
-        } else {
           enemy.turnDelayTimer = 0;
+        } else if (enemy.turnDelayTimer > 0) {
+          enemy.turnDelayTimer = Math.max(0, enemy.turnDelayTimer - dt);
+          if (enemy.turnDelayTimer <= 0) {
+            if (absDx >= 10) {
+              enemy.facing = dx >= 0 ? 1 : -1;
+            } else if (absDx >= 2 && (dx >= 0 ? 1 : -1) !== enemy.facing) {
+              enemy.facing = dx >= 0 ? 1 : -1;
+            }
+          }
+        } else if (desiredFacing !== enemy.facing) {
+          enemy.turnDelayTimer = 0.25;
         }
 
         if (
           enemy.jumpWindupTimer <= 0 &&
-          absDx <= stats.flameRange &&
-          absDy < 56 &&
           enemy.attackCooldown <= 0 &&
-          desiredFacing === enemy.facing
+          (overlapOrPointBlank ||
+            (absDx <= stats.flameRange && absDy < 56 && desiredFacing === enemy.facing))
         ) {
           const dur = ctx.computeTelegraphDuration(
             enemy,
@@ -387,6 +401,8 @@ export function updateFlamePurifier(
             kind: 'flame',
           });
           ctx.emitUnparryableAlert(enemy, center.x, center.y);
+        } else if (enemy.turnDelayTimer > 0 && absDx < 48 && absDy < 44) {
+          enemy.vx = moveToward(enemy.vx, 0, 420 * dt);
         } else if (
           !ctx.stepGroundMobility(
             enemy,
@@ -442,18 +458,18 @@ export function updateFlamePurifier(
         enemy.flameTickTimer -= dt;
         if (enemy.flameTickTimer <= 0) {
           enemy.flameTickTimer = 0.11;
-          const nozzleX = center.x + enemy.facing * 15;
+          const nozzleX = center.x + enemy.facing * 2;
           const nozzleY = enemy.y + 13;
           const jet: ProjectileEntity = {
             id: `flame_jet_${++ctx.projSeq}`,
             owner: 'enemy',
             kind: 'flame_jet',
-            x: nozzleX - 8,
-            y: nozzleY - 6,
+            x: nozzleX - 10,
+            y: nozzleY - 7,
             vx: enemy.facing * (255 + Math.random() * 35),
             vy: (Math.random() - 0.5) * 38,
-            w: 16,
-            h: 12,
+            w: 20,
+            h: 14,
             damage: ctx.scaledDamage(enemy, stats.damage),
             color: '#FF7B00',
             life: 0.45,
@@ -647,8 +663,8 @@ export function updateRailTurret(
               owner: 'enemy',
               kind: 'turret_plasma',
               ownerId: enemy.id,
-              x: center.x + Math.cos(baseAngle) * 14 - 9,
-              y: center.y + Math.sin(baseAngle) * 14 - 4,
+              x: center.x + Math.cos(baseAngle) * 2 - 9,
+              y: center.y + Math.sin(baseAngle) * 2 - 4,
               vx: Math.cos(baseAngle) * heavySpeed,
               vy: Math.sin(baseAngle) * heavySpeed,
               w: 18,
@@ -674,8 +690,8 @@ export function updateRailTurret(
                 owner: 'enemy',
                 kind: 'turret_plasma',
                 ownerId: enemy.id,
-                x: center.x + Math.cos(ang) * 12 - 5,
-                y: center.y + Math.sin(ang) * 12 - 3,
+                x: center.x + Math.cos(ang) * 2 - 5,
+                y: center.y + Math.sin(ang) * 2 - 3,
                 vx: Math.cos(ang) * stats.boltSpeed,
                 vy: Math.sin(ang) * stats.boltSpeed,
                 w: 10,

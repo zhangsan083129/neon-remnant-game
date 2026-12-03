@@ -104,7 +104,7 @@ export function showTitle(
     host.activate(`
       <div class="nr-backdrop">
         <div class="nr-panel nr-title-hero">
-          <div class="nr-kicker">NEON REMNANT v1.0 // CYBER-SAMURAI ACTION ROGUELITE</div>
+          <div class="nr-kicker">NEON REMNANT v1.1 // CYBER-SAMURAI ACTION ROGUELITE</div>
           <div class="nr-logo">NEON REMNANT</div>
           <div class="nr-logo-cn">霓 虹 残 响</div>
           <p class="nr-tagline">

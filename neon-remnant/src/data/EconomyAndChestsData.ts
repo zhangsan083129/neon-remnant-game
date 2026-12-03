@@ -94,7 +94,7 @@ export const ROOM_CHEST_CONFIG = {
   STANDARD_COMMON_RATE: 0.78,
   STANDARD_RARE_RATE: 0.22,
 
-  GOLDEN_WEAPON_UPGRADE_CHANCE: 0.28,
+  GOLDEN_WEAPON_UPGRADE_CHANCE: 0.18,
   GOLDEN_EPIC_CHANCE: 0.22,
 
   NO_CHEST_FALLBACK_SHARDS_MIN: 3,
@@ -302,8 +302,8 @@ export const ECONOMY = {
   GREED_PROTOCOL_BONUS_PER_STEP: 0.05,
   GREED_PROTOCOL_MAX_BONUS: 0.35,
   META_UPGRADE_TUNING: {
-    max_hp: { valuePerLevel: 10, maxLevel: 5 },
-    base_atk: { valuePerLevel: 5, maxLevel: 5 },
-    max_shield: { valuePerLevel: 6, maxLevel: 5 },
+    max_hp: { valuePerLevel: 8, maxLevel: 5 },
+    base_atk: { valuePerLevel: 3, maxLevel: 5 },
+    max_shield: { valuePerLevel: 5, maxLevel: 5 },
   } as const,
 } as const;

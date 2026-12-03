@@ -57,8 +57,12 @@ export function getChargeFillDuration(
   // Note: modifiers.chargeSpeedMult ALREADY includes CHARGE_LEVEL_CONFIG[chargeLevel].chargeSpeedBonus!
   const baseTime =
     weaponId === 'neon_blade' ? BLADE_CHARGE_TIME : COMBAT.HAMMER_CHARGE_TIME;
+  const minFloor =
+    weaponId === 'neon_blade'
+      ? COMBAT.BLADE_CHARGE_MIN_FILL_SEC
+      : COMBAT.HAMMER_CHARGE_MIN_FILL_SEC;
   return Math.max(
-    COMBAT.CHARGE_MIN_FILL_DURATION_SEC,
+    minFloor,
     baseTime / Math.max(0.5, modifiers.chargeSpeedMult),
   );
 }
@@ -107,8 +111,9 @@ export function releaseChargeAttack(
   p.doubleJumpFlipTimer = 0;
   p.morphSwapWindow = 0;
   p.downHoldTimer = 0;
+  p.consecutiveUpSlashes = 0;
 
-  // v8.0 Short 0.22s post-release charge recovery reset (replaces old 2.5s lock)
+  // v1.1 Balanced 0.65s post-release charge recovery cooldown
   p.chargeCooldownTimer = CHARGE_RESET_COOLDOWN;
   p.chargeCooldownReadyFlash = 0;
 
@@ -130,7 +135,6 @@ export function releaseChargeAttack(
   let kind: ChargeAttackKind;
   let step: WeaponAttackStep;
   let attackDir: AttackDirection = p.facing === 1 ? 'right' : 'left';
-  let extraMult = 1;
 
   if (weaponId === 'rail_hammer') {
     kind = 'hammer_quake';
@@ -144,14 +148,10 @@ export function releaseChargeAttack(
     kind = 'blade_meteor';
     step = BLADE_CHARGE_METEOR_STEP;
     attackDir = 'down';
-    extraMult = 1 + p.cachedPogoDamageBonus;
   } else {
     kind = 'blade_cleave';
     step = BLADE_CHARGE_CLEAVE_STEP;
     attackDir = p.facing === 1 ? 'right' : 'left';
-    if (p.activeWeaponModsRef?.has('blade_crimson_iai')) {
-      extraMult *= 1.35;
-    }
   }
 
   p.currentWeaponId = weaponId;
@@ -196,34 +196,17 @@ export function releaseChargeAttack(
   p.nextComboStep = 0;
   p.comboResetTimer = def.comboResetMs / 1000;
   const comboMult = getActionComboDamageMult(p);
+  // v1.1 Clean base damage contract: baseDamage * stepMult * comboMult (unified bonusPool resolved once in damageEnemy)
   p.currentAttackDamage = Math.max(
     1,
-    Math.round(
-      def.baseDamage *
-        step.damageMult *
-        modifiers.damageMult *
-        (1 + modifiers.chargeDamageBonus) *
-        extraMult *
-        comboMult,
-    ),
+    Math.round(def.baseDamage * step.damageMult * comboMult),
   );
-  const twinCrossModBonus =
-    kind === 'blade_rising' &&
-    tier.risingWaveTwinCross &&
-    p.activeWeaponModsRef?.has('blade_twin_crescent')
-      ? 1.3
-      : 1;
   p.currentRisingWaveDamage =
     kind === 'blade_rising'
       ? Math.max(
           1,
           Math.round(
-            def.baseDamage *
-              COMBAT.BLADE_CHARGE_RISING_WAVE_MULT *
-              modifiers.damageMult *
-              (1 + modifiers.chargeDamageBonus) *
-              twinCrossModBonus *
-              comboMult,
+            def.baseDamage * COMBAT.BLADE_CHARGE_RISING_WAVE_MULT * comboMult,
           ),
         )
       : 0;
@@ -282,16 +265,13 @@ export function releaseChargeAttack(
 export function beginHammerAirSpinSlam(
   p: PlayerState,
   _room: RoomInstance,
-  modifiers: ComputedBuildModifiers,
+  _modifiers: ComputedBuildModifiers,
   def: WeaponDef,
 ): void {
   const cfg = HAMMER_AIR_SPIN_SLAM_CONFIG;
   const comboMult = getActionComboDamageMult(p);
-  const baseDmg =
-    def.baseDamage *
-    modifiers.damageMult *
-    (1 + modifiers.chargeDamageBonus) *
-    comboMult;
+  // v1.1 Clean base damage contract: baseDamage * comboMult (bonusPool resolved once in damageEnemy)
+  const baseDmg = def.baseDamage * comboMult;
 
   p.currentWeaponId = 'rail_hammer';
   p.currentStep = HAMMER_AIR_SPIN_STEP;
@@ -545,7 +525,8 @@ export function triggerHammerAirLandingSlam(
     comboStep: 1,
     slashStyle: cfg.slamSlashStyle,
     slashAngle: SLASH_TANGENT_ANGLES.hammer_air_slam,
-    isCrit: true,
+    isCrit: false,
+    bonusCritChance: 0.2,
     isFinisher: true,
     breaksShield: true,
     breaksCrackedWall: true,
@@ -753,8 +734,8 @@ export function triggerHammerAirLandingSlam(
     }
   }
 
-  // Lv.3 Charge Evolution: twin symmetrical high-voltage orbital lightning pillars!
+  // Lv.3 Charge Evolution: twin symmetrical high-voltage orbital lightning pillars (pre-scaled secondary proc)!
   if (tier.hammerSpawnsTwinLightningPillars) {
-    spawnOrbitalLightningPillars(p, room, footX, slamDmg, [-86, 86]);
+    spawnOrbitalLightningPillars(p, room, footX, slamDmg, [-86, 86], modifiers);
   }
 }

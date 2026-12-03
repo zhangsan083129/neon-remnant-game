@@ -308,9 +308,12 @@ export function spawnEnemyFromPoint(
     antiAirOverloadTimer: 0,
     antiAirCooldown: 0.4,
     antiAirHitPlayer: false,
-    // v7.0 fields
+    // v7.0 / v1.1 fields
     poiseWakeupTimer: 0,
     poiseWakeupMax: POISE_WAKEUP_DURATION,
+    consecutiveHitstunHits: 0,
+    hitstunChainResetTimer: 0,
+    consecutiveAirUpSlashHits: 0,
     frostChargeTimer: 0,
     frostChargeMax: 0,
     gravityCastTimer: 0,

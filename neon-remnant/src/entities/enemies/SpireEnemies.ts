@@ -263,9 +263,9 @@ export function updateCyberRonin(
 
         if (playerAlive && !enemy.assassinSlashHit) {
           const slashRect: AABB = {
-            x: enemy.facing > 0 ? enemy.x - 2 : enemy.x - 28,
+            x: enemy.facing > 0 ? enemy.x - 4 : enemy.x - 28,
             y: enemy.y - 2,
-            w: enemy.w + 30,
+            w: enemy.w + 32,
             h: enemy.h + 4,
           };
           if (aabbOverlap(slashRect, playerBounds)) {

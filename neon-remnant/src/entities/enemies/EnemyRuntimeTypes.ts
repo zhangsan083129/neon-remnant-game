@@ -135,9 +135,12 @@ export interface EnemyRuntime {
   antiAirOverloadTimer: number;
   antiAirCooldown: number;
   antiAirHitPlayer: boolean;
-  // v7.0 Poise Wakeup, Circle Reworks, Telegraph Meta, Unparryable Counters & Boss Overhauls
+  // v7.0 / v1.1 Poise Wakeup, Hitstun Chain Limit, Circle Reworks, Telegraph Meta & Boss Overhauls
   poiseWakeupTimer: number;
   poiseWakeupMax: number;
+  consecutiveHitstunHits: number;
+  hitstunChainResetTimer: number;
+  consecutiveAirUpSlashHits: number;
   frostChargeTimer: number;
   frostChargeMax: number;
   gravityCastTimer: number;
@@ -218,6 +221,12 @@ export interface DamageOptions {
   activeWeaponMods?: ReadonlySet<WeaponModId>;
   noHitstun?: boolean;
   noKnockback?: boolean;
+  /** v1.1 Skill-inherent bonus damage % added into unified bonusPool */
+  bonusDamagePct?: number;
+  /** v1.1 Skill-inherent bonus crit chance (subject to global 75% cap) */
+  bonusCritChance?: number;
+  /** v1.1 Secondary/derived proc damage (already derived from finalDamage / fixed base; skips bonusPool & crit re-multiply) */
+  isSecondaryProc?: boolean;
 }
 
 export interface EnemyContext {
@@ -237,6 +246,8 @@ export interface EnemyContext {
   readonly unparryableRejectedSwings: WeakMap<ProjectileEntity, Set<string>>;
   readonly enemyDashArcCooldown: Map<string, number>;
   stormOverloadArcHitCounter: number;
+  /** v1.1 Internal cooldown (0.45s) for Rail Hammer sky lightning strikes */
+  hammerThunderCooldown: number;
   readonly pendingWaveSpawns: Map<number, EnemySpawnPoint[]>;
   activeWaveBeacons: ActiveWaveBeacon[];
   currentWave: number;

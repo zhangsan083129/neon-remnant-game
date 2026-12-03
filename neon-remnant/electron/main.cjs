@@ -1,7 +1,7 @@
 'use strict';
 
 // ============================================================================
-// NEON REMNANT v1.0.0 — Standalone Offline Electron Desktop Main Process
+// NEON REMNANT v1.1.0 — Standalone Offline Electron Desktop Main Process
 // Zero local HTTP ports, zero external browser dependency.
 // ============================================================================
 

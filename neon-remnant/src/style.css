@@ -529,6 +529,16 @@ body {
   box-shadow: 0 0 14px rgba(255, 174, 0, 0.28);
 }
 
+#touch-controls .nr-tc-btn--swap.is-cooldown {
+  opacity: 0.48;
+  filter: saturate(0.5);
+}
+
+#touch-controls .nr-tc-btn--swap .nr-tc-ring-progress--swap {
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
 #touch-controls .nr-tc-swap-icon {
   display: inline-flex;
   align-items: center;

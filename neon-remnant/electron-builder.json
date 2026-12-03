@@ -11,6 +11,8 @@
   "files": [
     "dist/**/*",
     "electron/**/*",
+    "!electron/trailer-*.cjs",
+    "!node_modules/ffmpeg-static/**/*",
     "build/icon.png",
     "package.json"
   ],

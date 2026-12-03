@@ -66,6 +66,7 @@ export class TouchControls {
   private dashRingProgressEl!: SVGCircleElement;
 
   private swapBtnEl!: HTMLButtonElement;
+  private swapRingProgressEl!: SVGCircleElement;
   private swapIconEl!: HTMLElement;
   private swapLabelEl!: HTMLElement;
 
@@ -99,6 +100,9 @@ export class TouchControls {
   private lastAttackDashOffset = '';
   private lastDashDashOffset = '';
   private lastDashOnCd = false;
+  private lastSwapDashOffset = '';
+  private lastSwapOnCd = false;
+  private lastSwapLabelText = '';
   private lastFlaskStateKey = '';
   private lastFlaskDashOffset = '';
   private lastFlaskBadgeText = '';
@@ -239,14 +243,34 @@ export class TouchControls {
       this.dashRingProgressEl.style.strokeDashoffset = dashOffsetStr;
     }
 
-    // 3. Swap weapon button active weapon icon & accent
+    // 3. Swap weapon button active weapon icon, accent & v1.1 1.2s cooldown ring
+    const isHammer = player.activeWeapon === 'rail_hammer';
     if (player.activeWeapon !== this.lastWeapon) {
       this.lastWeapon = player.activeWeapon;
-      const isHammer = player.activeWeapon === 'rail_hammer';
       this.swapBtnEl.classList.toggle('is-weapon-hammer', isHammer);
       this.swapBtnEl.classList.toggle('is-weapon-blade', !isHammer);
       this.swapIconEl.innerHTML = isHammer ? this.renderHammerSvg() : this.renderBladeSvg();
-      this.swapLabelEl.textContent = isHammer ? '切·刃' : '切·锤';
+    }
+    const swapCd = Math.max(0, player.weaponSwapCooldown ?? 0);
+    const swapCdMax = Math.max(
+      0.05,
+      player.weaponSwapCooldownMax ?? COMBAT.WEAPON_SWAP_COOLDOWN_SEC,
+    );
+    const swapOnCd = swapCd > 0.01;
+    const swapRatio = swapOnCd ? clamp(1 - swapCd / swapCdMax, 0, 1) : 1;
+    if (swapOnCd !== this.lastSwapOnCd) {
+      this.lastSwapOnCd = swapOnCd;
+      this.swapBtnEl.classList.toggle('is-cooldown', swapOnCd);
+    }
+    const swapOffsetStr = (RING_CIRCUMFERENCE * (1 - swapRatio)).toFixed(2);
+    if (swapOffsetStr !== this.lastSwapDashOffset) {
+      this.lastSwapDashOffset = swapOffsetStr;
+      this.swapRingProgressEl.style.strokeDashoffset = swapOffsetStr;
+    }
+    const swapLabelText = swapOnCd ? `${swapCd.toFixed(1)}s` : isHammer ? '切·刃' : '切·锤';
+    if (swapLabelText !== this.lastSwapLabelText) {
+      this.lastSwapLabelText = swapLabelText;
+      this.swapLabelEl.textContent = swapLabelText;
     }
 
     // 4. Context-sensitive Interact button glow & visibility
@@ -329,6 +353,18 @@ export class TouchControls {
         </button>
 
         <button type="button" class="nr-tc-btn nr-tc-btn--swap is-weapon-blade" data-tc-btn="swap" aria-label="切换武器">
+          <svg class="nr-tc-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="${RING_RADIUS}" class="nr-tc-ring-track" />
+            <circle
+              cx="50"
+              cy="50"
+              r="${RING_RADIUS}"
+              class="nr-tc-ring-progress nr-tc-ring-progress--swap"
+              stroke-dasharray="${RING_CIRCUMFERENCE.toFixed(3)}"
+              stroke-dashoffset="0"
+              data-tc-swap-ring
+            />
+          </svg>
           <span class="nr-tc-swap-icon" data-tc-swap-icon>${this.renderBladeSvg()}</span>
           <span class="nr-tc-btn-sub" data-tc-swap-label>切·锤</span>
         </button>
@@ -411,6 +447,7 @@ export class TouchControls {
     this.dashRingProgressEl = root.querySelector<SVGCircleElement>('[data-tc-dash-ring]')!;
 
     this.swapBtnEl = root.querySelector<HTMLButtonElement>('[data-tc-btn="swap"]')!;
+    this.swapRingProgressEl = root.querySelector<SVGCircleElement>('[data-tc-swap-ring]')!;
     this.swapIconEl = root.querySelector<HTMLElement>('[data-tc-swap-icon]')!;
     this.swapLabelEl = root.querySelector<HTMLElement>('[data-tc-swap-label]')!;
 

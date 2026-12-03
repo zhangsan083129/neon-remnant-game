@@ -152,9 +152,9 @@ export function updateBossChimera(
 
       if (playerAlive && !boss.bossSubHitPlayer) {
         const clawRect: AABB = {
-          x: boss.facing > 0 ? boss.x + boss.w * 0.3 : boss.x - 42,
+          x: boss.facing > 0 ? boss.x - 4 : boss.x - 44,
           y: boss.y + 4,
-          w: boss.w * 0.7 + 44,
+          w: boss.w + 48,
           h: boss.h - 4,
         };
         if (aabbOverlap(clawRect, playerBounds)) {

@@ -446,6 +446,28 @@ export class MapGenerator {
   /**
    * Backward-compatible entry point: generates Act I (Rust Wasteland) with Cryo-Hub.
    */
+  public instantiateBlueprintRoom(
+    blueprintId: string,
+    act: ActNumber,
+    roomId = `showcase_${blueprintId}`,
+    seed = 20260401,
+  ): RoomInstance | null {
+    const blueprint = getBlueprintById(blueprintId);
+    if (!blueprint) return null;
+    const biome = blueprint.biome ?? ACT_TO_BIOME[act];
+    const rng = createRng(seed >>> 0);
+    return this.buildRoomInstance(
+      { id: roomId, blueprint, gridX: 2, gridY: 0 },
+      [],
+      3,
+      act,
+      biome,
+      roomId,
+      new Set<AbilityId>(['thruster_jump', 'phase_dash']),
+      rng,
+    );
+  }
+
   public generate(seed?: number, unlockedAbilities: AbilityId[] = []): WorldGraph {
     return this.generateAct(1, seed, unlockedAbilities, true);
   }

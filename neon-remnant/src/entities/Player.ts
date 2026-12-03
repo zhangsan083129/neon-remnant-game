@@ -164,6 +164,15 @@ export class Player {
     if (this.s.morphSwapWindow > 0) {
       this.s.morphSwapWindow = Math.max(0, this.s.morphSwapWindow - dt);
     }
+    if (this.s.weaponSwapCooldown > 0) {
+      this.s.weaponSwapCooldown = Math.max(0, this.s.weaponSwapCooldown - dt);
+    }
+    if (this.s.postDashCritCooldown > 0) {
+      this.s.postDashCritCooldown = Math.max(0, this.s.postDashCritCooldown - dt);
+    }
+    if (this.s.pogoDashResetCooldown > 0) {
+      this.s.pogoDashResetCooldown = Math.max(0, this.s.pogoDashResetCooldown - dt);
+    }
     if (this.s.stopDustCooldown > 0) {
       this.s.stopDustCooldown = Math.max(0, this.s.stopDustCooldown - dt);
     }
@@ -193,6 +202,7 @@ export class Player {
       if (this.s.comboResetTimer === 0) {
         this.s.comboStep = 0;
         this.s.nextComboStep = 0;
+        this.s.consecutiveUpSlashes = 0;
       }
     }
 
@@ -208,32 +218,52 @@ export class Player {
       useFlask(this.s);
     }
 
-    // Weapon swap (v3.0: allowed after 35% of Rail Hammer recovery for quick-swap blade draw cancel!)
-    if (
-      input.swapWeaponPressed &&
-      !isHammerSwapLocked(this.s) &&
-      (this.s.attackPhase === 'none' || this.s.attackPhase === 'recover')
-    ) {
-      const prevWeapon = this.s.activeWeapon;
-      cancelCharge(this.s, true);
-      this.s.morphFromWeapon = prevWeapon;
-      this.s.morphSwapWindow = COMBAT.MORPH_SWAP_WINDOW_SEC;
-      this.s.activeWeapon =
-        prevWeapon === 'neon_blade' ? 'rail_hammer' : 'neon_blade';
-      this.s.comboStep = 0;
-      this.s.nextComboStep = 0;
-      this.s.comboResetTimer = 0;
-      this.s.postDashSlashWindow = 0;
-      cancelAttack(this.s);
-      cancelSheathe(this.s, true);
-      this.s.attackDir = this.s.facing === 1 ? 'right' : 'left';
-      const center = getPlayerCenter(this.s);
-      this.s.bus.emit('player:weapon_swap', {
-        weaponId: this.s.activeWeapon,
-        x: center.x,
-        y: center.y,
-        facing: this.s.facing,
-      });
+    // Weapon swap (v1.1: asymmetric cooldown — Hammer->Blade 1.2s, Blade->Hammer 2.5s;
+    // morph window ONLY opens when swapping during attack active-late or recover!)
+    if (input.swapWeaponPressed) {
+      const canSwapInActive =
+        this.s.attackPhase === 'active' &&
+        !isHammerSwapLocked(this.s) &&
+        getAttackPhaseProgress(this.s) >= 0.5;
+      const canSwapInRecover =
+        this.s.attackPhase === 'recover' && !isHammerSwapLocked(this.s);
+      const canSwapNow =
+        this.s.attackPhase === 'none' || canSwapInActive || canSwapInRecover;
+
+      if (this.s.weaponSwapCooldown > 0) {
+        this.s.bus.emit('audio:ui_click', { pitch: 0.68 });
+      } else if (canSwapNow) {
+        const prevWeapon = this.s.activeWeapon;
+        const nextWeapon: WeaponId =
+          prevWeapon === 'neon_blade' ? 'rail_hammer' : 'neon_blade';
+        const grantMorphWindow = canSwapInActive || canSwapInRecover;
+        // After swapping Hammer -> Blade, waiting to swap Blade -> Hammer takes 2.5s;
+        // after swapping Blade -> Hammer, waiting to swap Hammer -> Blade stays 1.2s.
+        const nextSwapCooldown =
+          nextWeapon === 'neon_blade'
+            ? COMBAT.WEAPON_SWAP_TO_HAMMER_COOLDOWN_SEC
+            : COMBAT.WEAPON_SWAP_TO_BLADE_COOLDOWN_SEC;
+        cancelCharge(this.s, true);
+        this.s.morphFromWeapon = prevWeapon;
+        this.s.morphSwapWindow = grantMorphWindow ? COMBAT.MORPH_SWAP_WINDOW_SEC : 0;
+        this.s.weaponSwapCooldown = nextSwapCooldown;
+        this.s.weaponSwapCooldownMax = nextSwapCooldown;
+        this.s.activeWeapon = nextWeapon;
+        this.s.comboStep = 0;
+        this.s.nextComboStep = 0;
+        this.s.comboResetTimer = 0;
+        this.s.postDashSlashWindow = 0;
+        cancelAttack(this.s);
+        cancelSheathe(this.s, true);
+        this.s.attackDir = this.s.facing === 1 ? 'right' : 'left';
+        const center = getPlayerCenter(this.s);
+        this.s.bus.emit('player:weapon_swap', {
+          weaponId: this.s.activeWeapon,
+          x: center.x,
+          y: center.y,
+          facing: this.s.facing,
+        });
+      }
     }
 
     // Input buffers
@@ -296,6 +326,7 @@ export class Player {
       this.s.hurtLockTimer <= 0 &&
       !isHammerRecoveryLocked(this.s)
     ) {
+      this.s.consecutiveUpSlashes = 0;
       startPhaseDash(this.s, input, modifiers);
     }
 
@@ -306,6 +337,14 @@ export class Player {
       updatePhaseDash(this.s, dt, room, modifiers);
     } else {
       updateNormalMovement(this.s, input, dt, room, modifiers, weaponDefs);
+      if (
+        this.s.attackPhase === 'none' &&
+        (input.left || input.right) &&
+        Math.abs(this.s.vx) > 65 &&
+        !(input.up && (input.attackPressed || this.s.attackBufferTimer > 0))
+      ) {
+        this.s.consecutiveUpSlashes = 0;
+      }
     }
 
     // Reset consecutive same-target pogo decay whenever the player touches ground
@@ -626,8 +665,9 @@ export class Player {
     this.s.shards = Math.max(0, Math.round(amount));
   }
 
-  public setCheatUndying(enabled: boolean): void {
+  public setCheatUndying(enabled: boolean, silent = false): void {
     this.s.cheatUndying = Boolean(enabled);
+    this.s.cheatUndyingSilent = Boolean(enabled && silent);
   }
 
   public isCheatUndying(): boolean {
@@ -648,6 +688,7 @@ export class Player {
   public consumePostDashCrit(): boolean {
     if (!this.s.postDashCritReady) return false;
     this.s.postDashCritReady = false;
+    this.s.postDashCritCooldown = COMBAT.POST_DASH_CRIT_ICD_SEC;
     return true;
   }
 
@@ -710,6 +751,8 @@ export class Player {
       isChargeReleasing: this.s.attackPhase !== 'none' && this.s.currentAttackIsCharge,
       isMorphAttacking: this.s.attackPhase !== 'none' && this.s.currentAttackIsMorph,
       morphWindowActive: this.s.morphSwapWindow > 0,
+      weaponSwapCooldown: this.s.weaponSwapCooldown,
+      weaponSwapCooldownMax: this.s.weaponSwapCooldownMax,
       chargeCooldown: this.s.chargeCooldownTimer,
       chargeCooldownMax: CHARGE_RESET_COOLDOWN,
       chargeCooldownReadyFlash: this.s.chargeCooldownReadyFlash,
@@ -745,7 +788,7 @@ export class Player {
       isHammerAirSpinning: this.s.hammerAirStage === 'spin',
       isHammerAirDiving: this.s.hammerAirStage === 'dive',
       isChiburiRecovering: this.s.isChiburiRecovering,
-      cheatUndying: this.s.cheatUndying,
+      cheatUndying: this.s.cheatUndying && !this.s.cheatUndyingSilent,
     };
   }
 }

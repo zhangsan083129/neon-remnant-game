@@ -1,4 +1,4 @@
-name: Release v1.0.0 (Windows / Linux / Android)
+name: Release v1.1.0 (Windows / Linux / Android)
 
 on:
   workflow_dispatch:
@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  APP_VERSION: '1.1.0'
 
 jobs:
   build-windows:
@@ -36,8 +39,8 @@ jobs:
       - name: Upload Windows Release Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NeonRemnant-v1.0.0-Windows-x64
-          path: neon-remnant/release/NeonRemnant-v1.0.0-Windows-x64.exe
+          name: NeonRemnant-v${{ env.APP_VERSION }}-Windows-x64
+          path: neon-remnant/release/NeonRemnant-v${{ env.APP_VERSION }}-Windows-x64.exe
           if-no-files-found: error
 
   build-linux:
@@ -65,20 +68,20 @@ jobs:
 
       - name: Normalize Linux artifact names
         run: |
-          if [ -f release/NeonRemnant-v1.0.0-Linux-x64.AppImage ]; then
-            cp -f release/NeonRemnant-v1.0.0-Linux-x64.AppImage release/NeonRemnant-v1.0.0-Linux-x86_64.AppImage
+          if [ -f "release/NeonRemnant-v${APP_VERSION}-Linux-x64.AppImage" ]; then
+            cp -f "release/NeonRemnant-v${APP_VERSION}-Linux-x64.AppImage" "release/NeonRemnant-v${APP_VERSION}-Linux-x86_64.AppImage"
           fi
-          if [ -f release/NeonRemnant-v1.0.0-Linux-x64.tar.gz ]; then
-            cp -f release/NeonRemnant-v1.0.0-Linux-x64.tar.gz release/NeonRemnant-v1.0.0-Linux-x86_64.tar.gz
+          if [ -f "release/NeonRemnant-v${APP_VERSION}-Linux-x64.tar.gz" ]; then
+            cp -f "release/NeonRemnant-v${APP_VERSION}-Linux-x64.tar.gz" "release/NeonRemnant-v${APP_VERSION}-Linux-x86_64.tar.gz"
           fi
 
       - name: Upload Linux Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: NeonRemnant-v1.0.0-Linux-x86_64
+          name: NeonRemnant-v${{ env.APP_VERSION }}-Linux-x86_64
           path: |
-            neon-remnant/release/NeonRemnant-v1.0.0-Linux-x86_64.AppImage
-            neon-remnant/release/NeonRemnant-v1.0.0-Linux-x86_64.tar.gz
+            neon-remnant/release/NeonRemnant-v${{ env.APP_VERSION }}-Linux-x86_64.AppImage
+            neon-remnant/release/NeonRemnant-v${{ env.APP_VERSION }}-Linux-x86_64.tar.gz
           if-no-files-found: error
 
   build-android:
@@ -153,13 +156,13 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon
           mkdir -p ../release
-          cp -f app/build/outputs/apk/release/app-release.apk ../release/NeonRemnant-v1.0.0-Android.apk
+          cp -f app/build/outputs/apk/release/app-release.apk "../release/NeonRemnant-v${APP_VERSION}-Android.apk"
 
       - name: Upload Android Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: NeonRemnant-v1.0.0-Android
-          path: neon-remnant/release/NeonRemnant-v1.0.0-Android.apk
+          name: NeonRemnant-v${{ env.APP_VERSION }}-Android
+          path: neon-remnant/release/NeonRemnant-v${{ env.APP_VERSION }}-Android.apk
           if-no-files-found: error
 
   publish-release:
@@ -174,22 +177,24 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Attach v1.0.0 standalone packages to GitHub Release
+      - name: Attach v1.1.0 standalone packages to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "NEON REMNANT v1.0.0 // 霓虹残响 首个正式版"
+          name: "NEON REMNANT v1.1.0 // 霓虹残响 战斗与构筑平衡正式版"
           body: |
-            ## NEON REMNANT（霓虹残响）v1.0.0 首个正式版
+            ## NEON REMNANT（霓虹残响）v1.1.0 战斗与构筑平衡正式版
 
-            - **Windows (x64)**：`NeonRemnant-v1.0.0-Windows-x64.exe`（绿色单文件，双击即玩，支持 F11/Alt+Enter 全屏）
-            - **Linux (x86_64)**：`NeonRemnant-v1.0.0-Linux-x86_64.AppImage` 与 `.tar.gz`
-            - **Android (APK)**：`NeonRemnant-v1.0.0-Android.apk`（已 V1+V2 正式签名，直接安装横屏即玩）
+            - **Windows (x64)**：`NeonRemnant-v1.1.0-Windows-x64.exe`（绿色单文件，双击即玩，支持 F11/Alt+Enter 全屏）
+            - **Linux (x86_64)**：`NeonRemnant-v1.1.0-Linux-x86_64.AppImage` 与 `.tar.gz`
+            - **Android (APK)**：`NeonRemnant-v1.1.0-Android.apk`（已 V1+V2 正式签名，直接安装横屏即玩）
 
-            ### 核心特性
-            - 内置「菜就多练」作弊模式（标题页/暂停菜单【系统设置】开启：全 28 芯片满层 + 4 大共鸣 + 全锻造 + 三阶满月蓄力奥义 + 1 HP 锁血，零局外收益隔离）
-            - 全面屏手机横屏触控深度优化（安全区解耦、三档触控按键缩放、顶栏暂停键避让、原生震动、物理返回键防误退、切后台自动暂停与音频挂起）
+            ### v1.1.0 核心更新亮点
+            - **贴脸重叠攻击修复**：消除重装盾兵/喷火兵贴脸转身死锁，全近战敌机与三大 Boss 攻击判定框向后覆盖完整躯干，修复远程与投弹兵贴脸弹道盲区。
+            - **防无限上劈与全敌机韧性反制**：移除武士刀上劈对地面敌机的原地无限挑空并加入连挥收招惩罚；中轻型敌机统一接入 4 连硬直保护与霸体唤醒，支持头顶智能对空反击。
+            - **非对称切武冷却与攻击期变形斩**：锤切刃冷却 `1.2s`、刃切锤冷却 `2.5s`（PC HUD 与移动端触控环同步显示）；仅在攻击判定后段/收招期间切武触发变形斩，平衡磁轨锤变形跃砸前摇与削韧。
+            - **构筑与成长系统全面平衡**：条件增伤合并单一加算池并引入 `2.75x` 软上限，彻底消除派生特效二次乘算；同名芯片叠层递减、全局暴击封顶（`75% / 235%`）、蓄力与奥义章节门控（Act I 最高 Lv.2，Act II+ 开放 Lv.3）、武器满级 `Lv.4` 与暂停菜单实时构筑属性面板。
           files: |
-            artifacts/NeonRemnant-v1.0.0-Windows-x64.exe
-            artifacts/NeonRemnant-v1.0.0-Linux-x86_64.AppImage
-            artifacts/NeonRemnant-v1.0.0-Linux-x86_64.tar.gz
-            artifacts/NeonRemnant-v1.0.0-Android.apk
+            artifacts/NeonRemnant-v${{ env.APP_VERSION }}-Windows-x64.exe
+            artifacts/NeonRemnant-v${{ env.APP_VERSION }}-Linux-x86_64.AppImage
+            artifacts/NeonRemnant-v${{ env.APP_VERSION }}-Linux-x86_64.tar.gz
+            artifacts/NeonRemnant-v${{ env.APP_VERSION }}-Android.apk

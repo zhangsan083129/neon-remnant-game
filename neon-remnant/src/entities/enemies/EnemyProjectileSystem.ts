@@ -570,6 +570,13 @@ export function updateProjectiles(
             if (isAcidPool) {
               ctx.applyAcidTick(enemy, proj.damage, player, modifiers);
             } else {
+              const isSecondary = Boolean(
+                proj.isSecondaryProc ||
+                  isThunderBolt ||
+                  proj.kind === 'orbital_pillar' ||
+                  isDashArc ||
+                  isIonTrail,
+              );
               ctx.damageEnemy(
                 enemy,
                 {
@@ -580,17 +587,13 @@ export function updateProjectiles(
                   facing: dir,
                   sourceX: proj.x + proj.w * 0.5,
                   guaranteedCrit: Boolean(
-                    !isDashArc &&
-                      !isIonTrail &&
-                      (proj.deflectedCrit ||
-                        isCrescent ||
-                        isThunderBolt),
+                    !isSecondary && proj.deflectedCrit,
                   ),
                   breaksShield: Boolean(proj.breaksShield),
                   isHeavy:
                     isPillar ||
                     (proj.kind === 'shockwave' && Boolean(proj.breaksShield)),
-                  canTriggerProcs,
+                  canTriggerProcs: !isSecondary && canTriggerProcs,
                   noHitstun,
                   noKnockback,
                   isDeflected,
@@ -604,6 +607,9 @@ export function updateProjectiles(
                     ? proj.poiseDamage ?? DASH_ARC_CONFIG.POISE_DAMAGE
                     : proj.poiseDamage,
                   bonusChainJumps: 0,
+                  bonusDamagePct: proj.bonusDamagePct,
+                  bonusCritChance: proj.bonusCritChance,
+                  isSecondaryProc: isSecondary,
                   activeWeaponMods,
                 },
                 player,

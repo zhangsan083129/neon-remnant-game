@@ -168,6 +168,12 @@ export class HighDpiOverlay {
     hud.worldPromptOverride = null;
   }
 
+  public clearToastsAndBanners(): void {
+    this.hud.toasts.length = 0;
+    this.hud.flawlessBanner = null;
+    this.hud.v7WipeNoticeBanner = null;
+  }
+
   public render(ctx: CanvasRenderingContext2D, state: HighDpiOverlayRenderState): void {
     const hud = this.hud;
     const {
@@ -280,7 +286,7 @@ export class HighDpiOverlay {
       renderActionComboGauge(hud, ctx, player, time, transform, activeDevice);
     }
 
-    if (debugEnabled) {
+    if (debugEnabled && !state.trailerCleanHud) {
       renderDebugTelemetry(
         ctx,
         player,
@@ -295,11 +301,13 @@ export class HighDpiOverlay {
       );
     }
 
-    if (devSlowMoActive) {
+    if (devSlowMoActive && !state.trailerCleanHud) {
       renderSlowMoBadge(ctx, time, transform);
     }
 
-    renderControlBar(ctx, room, transform, activeDevice, controls, act, biome);
+    if (!state.trailerCleanHud) {
+      renderControlBar(ctx, room, transform, activeDevice, controls, act, biome);
+    }
 
     ctx.restore();
   }

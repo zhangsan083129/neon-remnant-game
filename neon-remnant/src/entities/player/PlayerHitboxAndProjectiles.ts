@@ -14,6 +14,7 @@ import {
   PALETTE,
   SLASH_TANGENT_ANGLES,
   TILE_SIZE,
+  computeSoftCappedDamageMult,
 } from '../../core/Config';
 import {
   TileType,
@@ -64,6 +65,8 @@ export function updatePendingChargeEchoes(p: PlayerState, dt: number): void {
           chargeLevel: p.echoHitbox.chargeLevel,
           poiseDamage: p.echoHitbox.poiseDamage,
           staggerPower: p.echoHitbox.staggerPower,
+          isSecondaryProc: true,
+          canTriggerProcs: false,
           hitIds: new Set<string>(),
         });
       }
@@ -99,7 +102,7 @@ export function updatePendingChargeEchoes(p: PlayerState, dt: number): void {
       comboStep: 4,
       slashStyle: 'blade_charge_cleave_echo',
       slashAngle: echoAngle,
-      isCrit: echo.chargeLevel >= 3,
+      isCrit: false,
       isFinisher: false,
       breaksShield: false,
       breaksCrackedWall: false,
@@ -112,6 +115,7 @@ export function updatePendingChargeEchoes(p: PlayerState, dt: number): void {
       isFullCharge: true,
       chargeLevel: echo.chargeLevel,
       isPhantomEcho: true,
+      isSecondaryProc: true,
       staggerPower: echo.staggerPower,
       triggersDimensionalCut: false,
       poiseDamage: echo.poiseDamage,
@@ -252,6 +256,8 @@ export function spawnRisingCrescentWave(p: PlayerState, modifiers: ComputedBuild
         isChargeAttack: true,
         chargeLevel: p._chargeLevel,
         crossAngleRad: slant,
+        bonusDamagePct: hasTwinCrescentMod ? 0.3 : undefined,
+        bonusCritChance: 0.2,
         staggerPower: 48,
         poiseDamage: COMBAT.POISE_DMG_BLADE_CHARGE,
         rotRad: Math.atan2(wVy, wVx),
@@ -285,6 +291,7 @@ export function spawnRisingCrescentWave(p: PlayerState, modifiers: ComputedBuild
         triggersDimensionalCut: true,
         isChargeAttack: true,
         chargeLevel: p._chargeLevel,
+        bonusCritChance: 0.2,
         staggerPower: 45,
         poiseDamage: COMBAT.POISE_DMG_BLADE_CHARGE,
         rotRad: Math.atan2(baseVy, vx),
@@ -298,7 +305,10 @@ export function spawnRisingCrescentWave(p: PlayerState, modifiers: ComputedBuild
   if (tier.risingWaveIonTrail || modifiers.risingWaveIonTrail) {
     const trailW = Math.max(40, Math.round(waveW * 0.72));
     const trailH = 74;
-    const trailDmg = Math.max(6, Math.round(waveDmg * 0.3));
+    const trailBonusMult = computeSoftCappedDamageMult(
+      (modifiers.damageMult - 1) + modifiers.chargeDamageBonus,
+    );
+    const trailDmg = Math.max(6, Math.round(waveDmg * trailBonusMult * 0.26));
     const trailColor =
       p._chargeLevel >= 3
         ? PALETTE.SPIRE_CRIMSON
@@ -329,6 +339,7 @@ export function spawnRisingCrescentWave(p: PlayerState, modifiers: ComputedBuild
         chargeLevel: p._chargeLevel,
         poiseDamage: 12,
         noKnockback: true,
+        isSecondaryProc: true,
         hitIds: new Set<string>(),
       });
     }
@@ -394,15 +405,21 @@ export function spawnOrbitalLightningPillars(
   originX: number,
   baseDamage: number,
   offsets: readonly number[],
+  modifiers?: ComputedBuildModifiers,
 ): void {
   const tier = CHARGE_LEVEL_CONFIG[p._chargeLevel];
   if (!tier.hammerSpawnsTwinLightningPillars) return;
 
   const pillarW = 30;
   const pillarH = 220;
+  const preScaleMult = modifiers
+    ? computeSoftCappedDamageMult(
+        (modifiers.damageMult - 1) + modifiers.chargeDamageBonus,
+      )
+    : 1;
   const pillarDmg = Math.max(
     14,
-    Math.round(baseDamage * tier.hammerLightningPillarDamageMult),
+    Math.round(baseDamage * preScaleMult * tier.hammerLightningPillarDamageMult),
   );
   const total = offsets.length;
   for (let i = 0; i < total; i++) {
@@ -436,6 +453,8 @@ export function spawnOrbitalLightningPillars(
       chargeLevel: 3,
       staggerPower: 38,
       poiseDamage: 85,
+      isSecondaryProc: true,
+      canTriggerProcs: false,
       hitIds: new Set<string>(),
     });
     p.bus.emit('combat:orbital_pillar', {
@@ -742,13 +761,10 @@ export function triggerDoubleJumpShockwave(p: PlayerState, modifiers: ComputedBu
   const center = getPlayerCenter(p);
   const stacks = Math.max(1, modifiers.doubleJumpShockwave);
   const radius = 64 + (stacks - 1) * 14;
+  // v1.1 Clean base damage contract (bonusPool applied once in damageEnemy)
   const damage = Math.max(
     6,
-    Math.round(
-      (14 + (stacks - 1) * 8) *
-        modifiers.damageMult *
-        getActionComboDamageMult(p),
-    ),
+    Math.round((14 + (stacks - 1) * 8) * getActionComboDamageMult(p)),
   );
 
   p.bus.emit('combat:shockwave', {
@@ -824,6 +840,7 @@ export function spawnDashArc(p: PlayerState, modifiers: ComputedBuildModifiers):
     canTriggerProcs: false,
     noHitstun: true,
     noKnockback: true,
+    isSecondaryProc: true,
     hitIds: new Set<string>(),
   });
 }

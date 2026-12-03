@@ -258,9 +258,9 @@ export function updateBossSeraph(
 
       if (playerAlive && !boss.bossSubHitPlayer) {
         const slashRect: AABB = {
-          x: boss.facing > 0 ? boss.x + 4 : boss.x - 42,
+          x: boss.facing > 0 ? boss.x - 4 : boss.x - 42,
           y: boss.y,
-          w: boss.w + 38,
+          w: boss.w + 46,
           h: boss.h,
         };
         if (aabbOverlap(slashRect, playerBounds)) {

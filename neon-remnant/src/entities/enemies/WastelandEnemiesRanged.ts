@@ -213,8 +213,8 @@ export function updateSniperDrone(
             owner: 'enemy',
             kind: 'sniper_bolt',
             ownerId: enemy.id,
-            x: center.x + dirX * 10 - (isChargedHeavy ? 8 : 6),
-            y: center.y + dirY * 10 - (isChargedHeavy ? 3 : 2),
+            x: center.x + dirX * 2 - (isChargedHeavy ? 8 : 6),
+            y: center.y + dirY * 2 - (isChargedHeavy ? 3 : 2),
             vx: dirX * boltSpeed,
             vy: dirY * boltSpeed,
             w: isChargedHeavy ? 16 : 12,
@@ -387,20 +387,31 @@ export function updateAcidBomber(
           enemy.state = 'throw';
           enemy.stateTimer = 0.24;
 
-          // Compute parabolic launch velocity targeting player's feet/center
-          const launchX = center.x + enemy.facing * 6;
+          // Compute parabolic launch velocity targeting player's feet/center (low-arc slam at point-blank)
+          const isPointBlank = absDx < 36;
+          const launchX = isPointBlank
+            ? center.x + enemy.facing * 2
+            : center.x + enemy.facing * 6;
           const launchY = enemy.y + 6;
           const targetX = playerCenter.x;
           const targetY = playerCenter.y + 8;
           const distX = targetX - launchX;
           const distY = targetY - launchY;
-          const flightT = clamp(Math.abs(distX) / 215, 0.36, 0.85);
+          const flightT = isPointBlank
+            ? clamp(0.18 + (absDx / 36) * 0.06, 0.18, 0.24)
+            : clamp(Math.abs(distX) / 215, 0.36, 0.85);
           const launchVx = clamp(distX / flightT, -265, 265);
-          const launchVy = clamp(
-            (distY - 0.5 * ACID_FLASK_GRAVITY * flightT * flightT) / flightT,
-            -460,
-            -170,
-          );
+          const launchVy = isPointBlank
+            ? clamp(
+                (distY - 0.5 * ACID_FLASK_GRAVITY * flightT * flightT) / flightT,
+                -130,
+                95,
+              )
+            : clamp(
+                (distY - 0.5 * ACID_FLASK_GRAVITY * flightT * flightT) / flightT,
+                -460,
+                -170,
+              );
 
           const flask: ProjectileEntity = {
             id: `acid_flask_${++ctx.projSeq}`,

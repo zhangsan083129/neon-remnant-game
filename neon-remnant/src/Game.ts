@@ -1,3 +1,4 @@
+import type { TrailerGameAccess, TrailerHook } from './demo/TrailerTypes';
 import { SpriteBaker } from './assets/SpriteBaker';
 import { SynthAudio } from './audio/SynthAudio';
 import {
@@ -28,6 +29,8 @@ import {
   ROOM_CHEST_CONFIG,
   SHOP_MAX_REROLLS,
   TILE_SIZE,
+  WEAPON_BALANCE,
+  computeSoftCappedDamageMult,
   getRoomChestTierWeights,
 } from './core/Config';
 import { EventBus } from './core/EventBus';
@@ -212,6 +215,8 @@ export class Game {
   private nearestInteractable: InteractableEntity | null = null;
   private dynamicInteractableSeq = 0;
   private unsubscribers: Array<() => void> = [];
+  private trailerHook: TrailerHook | null = null;
+  private lastFrameDt = FIXED_DT;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -278,6 +283,26 @@ export class Game {
   public start(): void {
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  public attachTrailerHook(hook: TrailerHook | null): TrailerGameAccess {
+    this.trailerHook = hook;
+    return {
+      canvas: this.canvas, viewportMapper: this.viewportMapper, bus: this.bus,
+      audio: this.audio, build: this.build, mapGen: this.mapGen, player: this.player,
+      enemies: this.enemies, camera: this.camera, particles: this.particles,
+      timeScale: this.timeScale, overlays: this.overlays, input: this.input,
+      getWorld: () => this.world, getRoom: () => this.currentRoom,
+      syncPlayerBuildStats: () => this.syncPlayerBuildStats(),
+      clearHudToasts: () => this.hiDpiOverlay.clearToastsAndBanners(),
+      setPlayingPhase: () => { this.overlays.hide(); this.phase = 'playing'; },
+      loadTrailerScene: (opts) => {
+        this.currentAct = opts.act; this.build.setCurrentAct(opts.act); this.world = opts.world; this.inDungeonRun = true;
+        this.pendingVictory = false; this.pendingDeath = false; this.endDelayTimer = 0;
+        this.runResultFinalized = false; this.timeScale.reset(false);
+        this.enterRoom(opts.room, opts.spawnX, opts.spawnY, opts.emitBanner ?? true);
+      },
+    };
   }
 
   public destroy(): void {
@@ -483,9 +508,29 @@ export class Game {
           this.bus.emit('world:trial_complete', { roomId, success: true });
 
           const activeWeapon = this.player.getSnapshot().activeWeapon;
-          const nextLv = this.build.upgradeWeapon(activeWeapon);
-          this.syncPlayerBuildStats();
-          const weaponName = this.build.getWeaponDef(activeWeapon).name;
+          const otherWeapon: WeaponId =
+            activeWeapon === 'neon_blade' ? 'rail_hammer' : 'neon_blade';
+          const upgradeTarget: WeaponId | null = this.build.canUpgradeWeapon(activeWeapon)
+            ? activeWeapon
+            : this.build.canUpgradeWeapon(otherWeapon)
+              ? otherWeapon
+              : null;
+          let trialUpgradeNote = '';
+          if (upgradeTarget) {
+            const nextLv = this.build.upgradeWeapon(upgradeTarget);
+            this.syncPlayerBuildStats();
+            const weaponName = this.build.getWeaponDef(upgradeTarget).name;
+            trialUpgradeNote = `【${weaponName}】免费强化至 Lv.${nextLv}`;
+          } else {
+            const mods = this.build.getComputedModifiers(
+              this.player.getHpRatio(),
+              this.player.getSnapshot().shards,
+            );
+            const fallbackShards = Math.max(1, Math.round(40 * mods.shardBonusMult));
+            this.player.addShards(fallbackShards);
+            this.runShardsEarned += fallbackShards;
+            trialUpgradeNote = `双武器均已满阶，折算加密碎片 ◆+${fallbackShards}`;
+          }
 
           const trialFlawless = !this.roomDamaged;
           const trialTier: ChestTier = trialFlawless ? 'epic' : 'golden';
@@ -501,7 +546,7 @@ export class Game {
           });
 
           this.bus.emit('ui:toast', {
-            text: `★ 血战试炼完胜！【${weaponName}】免费强化至 Lv.${nextLv} · 【${CHEST_TIER_DEFS[trialTier].name}】已降临！`,
+            text: `★ 血战试炼完胜！${trialUpgradeNote} · 【${CHEST_TIER_DEFS[trialTier].name}】已降临！`,
             color: CHEST_TIER_DEFS[trialTier].accentColor,
             durationMs: 4000,
           });
@@ -813,6 +858,7 @@ export class Game {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
     const handleBackground = (): void => {
+      if (this.trailerHook) return;
       this.audio.suspend();
       this.input.clearState();
       this.clearHitstopInputCarry();
@@ -1191,6 +1237,7 @@ export class Game {
     const relicCount = snap.relics.reduce((acc, item) => acc + item.stacks, 0);
     const wasInDungeonRun = this.inDungeonRun;
     const biome = this.currentRoom.biome ?? ACT_TO_BIOME[this.currentAct];
+    const liveMods = this.build.getComputedModifiers(this.player.getHpRatio(), snap.shards);
 
     this.overlays.showPauseMenu(
       this.audio,
@@ -1210,6 +1257,13 @@ export class Game {
         flaskCharges: snap.flaskCharges,
         flaskMaxCharges: snap.flaskMaxCharges,
         cheatModeEnabled: this.cheatModeEnabled,
+        buildStats: {
+          totalDamageMult: computeSoftCappedDamageMult(liveMods.damageMult - 1),
+          critChance: liveMods.critChance,
+          critDamageMult: liveMods.critDamageMult,
+          attackSpeedMult: liveMods.attackSpeedMult,
+          chargeSpeedMult: liveMods.chargeSpeedMult,
+        },
       },
       {
         onResume: () => {
@@ -1283,6 +1337,7 @@ export class Game {
     this.resetDynamicRoomEvents();
 
     this.currentAct = 1;
+    this.build.setCurrentAct(1);
     this.heatLevel = this.metaSave.getHeatLevel();
     this.enemies.setHeatLevel(this.heatLevel);
     this.world = this.mapGen.generateAct(1, undefined, meta.unlockedAbilities, true);
@@ -1354,6 +1409,7 @@ export class Game {
     this.resetDynamicRoomEvents();
 
     this.currentAct = 1;
+    this.build.setCurrentAct(1);
     this.heatLevel = heatLevel;
     this.runTaintedByCheat = this.cheatModeEnabled;
     const cheatActive = this.isCheatTainted();
@@ -1438,6 +1494,7 @@ export class Game {
     }
 
     this.currentAct = nextAct;
+    this.build.setCurrentAct(nextAct);
     const cheatActive = this.isCheatTainted();
     if (!cheatActive) {
       this.metaSave.recordActReached(nextAct);
@@ -1934,6 +1991,7 @@ export class Game {
     const rawDt = (timestamp - this.lastTimestamp) / 1000;
     this.lastTimestamp = timestamp;
     const frameDt = Math.max(0, Math.min(rawDt, MAX_FRAME_DT));
+    this.lastFrameDt = frameDt;
 
     // Track smoothed FPS
     this.fpsFrameCount += 1;
@@ -2008,9 +2066,9 @@ export class Game {
     this.chromatic.update(realDt);
 
     // Consume input every fixed step (including during hitstop/slow-mo so F5, ESC and edge taps stay crisp)
-    const stepInput = this.input.consumeStep();
+    const stepInput = this.trailerHook?.overrideInput?.(realDt) ?? this.input.consumeStep();
 
-    if (stepInput.pausePressed && !this.pendingDeath && !this.pendingVictory) {
+    if (!this.trailerHook && stepInput.pausePressed && !this.pendingDeath && !this.pendingVictory) {
       this.openPauseMenu();
       return;
     }
@@ -2060,7 +2118,7 @@ export class Game {
         }
         this.particles.update(fxDt, endCam.x, endCam.y);
       }
-      if (this.endDelayTimer <= 0) {
+      if (this.endDelayTimer <= 0 && !this.trailerHook?.suppressEndScreen) {
         this.finalizeRunAndShowEndScreen(this.pendingVictory);
       }
       return;
@@ -2223,19 +2281,23 @@ export class Game {
         }
       }
 
-      // v8.0 Charge Evolution Lv.3 Blade Cleave Delayed Crimson Dimensional Slash (~0.16s)
+      // v8.0 / v1.1 Charge Evolution Lv.3 Blade Cleave Delayed Crimson Dimensional Slash (~0.16s)
+      // When triggersDimensionalCut is true, EnemyDamageSystem already schedules the single 24% dimCut
+      // (avoiding duplicate dimCut procs / double-dipping).
       if (
         activeHitbox.slashStyle === 'blade_charge_cleave_lv3' &&
+        !activeHitbox.triggersDimensionalCut &&
         activeHitbox.hitEntityIds.size > prevHitIds.size
       ) {
         const enemySnaps = this.enemies.getEnemies();
-        const lv3Ratio = activeHitbox.triggersDimensionalCut
-          ? Math.max(
-              0.13,
-              CHARGE_LEVEL_CONFIG[3].cleaveDimCutDamageRatio - COMBAT.BLADE_CHARGE_DIMCUT_MULT,
-            )
-          : CHARGE_LEVEL_CONFIG[3].cleaveDimCutDamageRatio;
-        const bonusDamage = Math.max(5, Math.round(activeHitbox.damage * lv3Ratio));
+        const lv3Ratio = CHARGE_LEVEL_CONFIG[3].cleaveDimCutDamageRatio;
+        const preScale = computeSoftCappedDamageMult(
+          (modifiers.damageMult - 1) + modifiers.chargeDamageBonus,
+        );
+        const bonusDamage = Math.max(
+          5,
+          Math.round(activeHitbox.damage * preScale * lv3Ratio),
+        );
         for (const hitId of activeHitbox.hitEntityIds) {
           if (prevHitIds.has(hitId)) continue;
           const target = enemySnaps.find((e) => e.id === hitId && !e.dead);
@@ -2361,8 +2423,8 @@ export class Game {
           facing: dir,
           weaponId: 'rail_hammer',
           comboStep: 1,
-          isCrit: true,
-          isFinisher: true,
+          isCrit: false,
+          isFinisher: false,
           breaksShield: true,
           breaksCrackedWall: true,
           isHeavy: true,
@@ -2371,6 +2433,7 @@ export class Game {
           canDeflect: false,
           isChargeAttack: true,
           chargeLevel: 3,
+          isSecondaryProc: true,
           staggerPower: proj.staggerPower ?? 38,
           poiseDamage: proj.poiseDamage ?? 85,
           hitEntityIds: proj.hitIds,
@@ -2431,8 +2494,8 @@ export class Game {
         facing: cut.facing,
         weaponId: 'neon_blade',
         comboStep: 0,
-        isCrit: true,
-        isFinisher: true,
+        isCrit: false,
+        isFinisher: false,
         breaksShield: false,
         breaksCrackedWall: false,
         isHeavy: false,
@@ -2441,6 +2504,7 @@ export class Game {
         canDeflect: false,
         isChargeAttack: true,
         chargeLevel: 3,
+        isSecondaryProc: true,
         triggersDimensionalCut: false,
         poiseDamage: 24,
         hitEntityIds: excludedIds,
@@ -2511,7 +2575,7 @@ export class Game {
           !(m.isChargeEvolutionCore && m.targetChargeLevel !== undefined && chargeLv >= m.targetChargeLevel),
       );
     }
-    return this.build.hasAnyAvailableForgeMod();
+    return this.build.hasAnyAvailableForgeMod(this.currentAct);
   }
 
   private findNearestInteractable(): InteractableEntity | null {
@@ -2775,7 +2839,7 @@ export class Game {
         }
 
         // Tier II / III / IV: roll tiered relic choices (+ golden free weapon upgrade chance)
-        let choices = this.build.rollChestRelicChoices(tier);
+        let choices = this.build.rollChestRelicChoices(tier, this.currentAct);
         let freeWeaponUpgrade:
           | { weaponId: WeaponId; name: string; currentLevel: number }
           | undefined;
@@ -2785,14 +2849,23 @@ export class Game {
           Math.random() < ROOM_CHEST_CONFIG.GOLDEN_WEAPON_UPGRADE_CHANCE
         ) {
           const activeWep = this.player.getSnapshot().activeWeapon;
-          const wepDef = this.build.getWeaponDef(activeWep);
-          freeWeaponUpgrade = {
-            weaponId: activeWep,
-            name: wepDef.name,
-            currentLevel: this.build.getWeaponLevel(activeWep),
-          };
-          if (choices.length > 2) {
-            choices = choices.slice(0, 2);
+          const otherWep: WeaponId =
+            activeWep === 'neon_blade' ? 'rail_hammer' : 'neon_blade';
+          const upgradeWep: WeaponId | null = this.build.canUpgradeWeapon(activeWep)
+            ? activeWep
+            : this.build.canUpgradeWeapon(otherWep)
+              ? otherWep
+              : null;
+          if (upgradeWep) {
+            const wepDef = this.build.getWeaponDef(upgradeWep);
+            freeWeaponUpgrade = {
+              weaponId: upgradeWep,
+              name: wepDef.name,
+              currentLevel: this.build.getWeaponLevel(upgradeWep),
+            };
+            if (choices.length > 2) {
+              choices = choices.slice(0, 2);
+            }
           }
         }
 
@@ -2858,8 +2931,9 @@ export class Game {
                     lifeMs: 1200,
                     vy: -38,
                   });
+                  const upgradeStepPct = Math.round(WEAPON_BALANCE.WEAPON_LEVEL_DAMAGE_STEP * 100);
                   this.bus.emit('ui:toast', {
-                    text: `★ 黄金免费升阶！【${wepName}】已强化至 Lv.${nextLv}（基础伤害 +32%）`,
+                    text: `★ 黄金免费升阶！【${wepName}】已强化至 Lv.${nextLv}（基础伤害 +${upgradeStepPct}%）`,
                     color: PALETTE.SPIRE_GOLD,
                     durationMs: 3400,
                   });
@@ -2916,7 +2990,7 @@ export class Game {
             durationMs: 3400,
           });
 
-          const choices = this.build.rollChestRelicChoices('epic');
+          const choices = this.build.rollChestRelicChoices('epic', this.currentAct);
           if (choices.length > 0) {
             this.phase = 'relic_choice';
             this.input.clearState();
@@ -3148,7 +3222,7 @@ export class Game {
           durationMs: 3200,
         });
 
-        const choices = this.build.rollHighTierRelicChoices(3);
+        const choices = this.build.rollHighTierRelicChoices(3, this.currentAct);
         if (choices.length === 0) {
           this.bus.emit('ui:toast', {
             text: `芯片槽已满！获得高阶祭坛加密碎片 ◆${altarShards}`,
@@ -3278,13 +3352,17 @@ export class Game {
       if (relicDef && ownedEntry && ownedEntry.stacks >= relicDef.maxStacks) {
         return false;
       }
+    } else if (offer.kind === 'weapon_upgrade') {
+      if (!offer.weaponId || !this.build.canUpgradeWeapon(offer.weaponId)) {
+        return false;
+      }
     } else if (offer.kind === 'flask_refill') {
       if (this.player.flaskCharges >= this.player.flaskMaxCharges) {
         return false;
       }
     } else if (offer.kind === 'charge_evolution') {
       if (
-        !this.build.canUpgradeChargeLevel() ||
+        !this.build.canUpgradeChargeLevel(this.currentAct) ||
         this.build.getChargeLevel() >= (offer.chargeEvolutionTargetLevel ?? 3)
       ) {
         return false;
@@ -3585,7 +3663,7 @@ export class Game {
       player: playerSnap,
       hasInteractable: this.nearestInteractable !== null,
       phase: this.phase,
-      mode: ctrlSettings.touchControlsMode,
+      mode: this.trailerHook?.cleanHud ? 'off' : ctrlSettings.touchControlsMode,
       scale: ctrlSettings.touchScale,
     });
     if (this.touchControls) {
@@ -3710,8 +3788,10 @@ export class Game {
         heatLevel,
         trialActive: this.trialActive,
         trialTimeLeft: this.trialTimeLeft,
+        trailerCleanHud: Boolean(this.trailerHook?.cleanHud),
       });
     }
+    this.trailerHook?.afterRender?.(this.canvas, this.viewportMapper?.getCanvas() ?? null, this.lastFrameDt);
   }
 
   private renderDebugWorldOverlay(

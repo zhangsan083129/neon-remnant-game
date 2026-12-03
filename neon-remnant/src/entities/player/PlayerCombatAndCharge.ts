@@ -455,6 +455,13 @@ export function updateCombat(
       if (p.currentWeaponId === 'neon_blade' && isWhiff) {
         recoverSec += KATANA_TIMING.WHIFF_RECOVERY_PENALTY_SEC;
       }
+      if (
+        p.currentWeaponId === 'neon_blade' &&
+        p.currentAttackIsUpSlash &&
+        p.consecutiveUpSlashes >= 3
+      ) {
+        recoverSec += 0.14;
+      }
 
       p.isChiburiRecovering = Boolean(
         p.currentWeaponId === 'neon_blade' &&
@@ -611,8 +618,9 @@ export function triggerPogoBounce(
     });
   }
 
-  if (p.cachedPogoResetsDash) {
+  if (p.cachedPogoResetsDash && p.pogoDashResetCooldown <= 0) {
     p.dashCooldown = 0;
+    p.pogoDashResetCooldown = COMBAT.POGO_DASH_RESET_ICD_SEC;
     const center = getPlayerCenter(p);
     p.bus.emit('vfx:floating_text', {
       x: center.x,

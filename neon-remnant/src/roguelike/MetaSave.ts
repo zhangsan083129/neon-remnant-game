@@ -53,7 +53,7 @@ export const META_UPGRADES: MetaUpgradeDef[] = [
   {
     id: 'max_hp',
     name: '强化装甲',
-    description: '加固休眠机体纳米装甲层，每级永久提升 +10 最大生命值（满级 +50 HP）。',
+    description: '加固休眠机体纳米装甲层，每级永久提升 +8 最大生命值（满级 +40 HP）。',
     maxLevel: ECONOMY.META_UPGRADE_TUNING.max_hp.maxLevel,
     baseCost: 45,
     costStep: 35,
@@ -63,7 +63,7 @@ export const META_UPGRADES: MetaUpgradeDef[] = [
   {
     id: 'base_atk',
     name: '高频超频',
-    description: '校准武器核心共振频率，每级永久提升 +5% 全武器与技能基础伤害（满级 +25%）。',
+    description: '校准武器核心共振频率，每级永久提升 +3% 全武器与技能基础伤害（满级 +15%）。',
     maxLevel: ECONOMY.META_UPGRADE_TUNING.base_atk.maxLevel,
     baseCost: 55,
     costStep: 45,
@@ -73,17 +73,17 @@ export const META_UPGRADES: MetaUpgradeDef[] = [
   {
     id: 'start_shards',
     name: '加密缓存',
-    description: '预加载黑市加密密钥，每级进入废土时多携带 +25 初始加密碎片（满级 +100）。',
+    description: '预加载黑市加密密钥，每级进入废土时多携带 +15 初始加密碎片（满级 +60）。',
     maxLevel: 4,
     baseCost: 40,
     costStep: 35,
-    valuePerLevel: 25,
+    valuePerLevel: 15,
     unit: '碎片',
   },
   {
     id: 'max_shield',
     name: '纳米护盾核心',
-    description: '扩容能量偏导电容，每级永久提升 +6 最大纳米护盾上限（满级 +30）。',
+    description: '扩容能量偏导电容，每级永久提升 +5 最大纳米护盾上限（满级 +25）。',
     maxLevel: ECONOMY.META_UPGRADE_TUNING.max_shield.maxLevel,
     baseCost: 45,
     costStep: 35,
@@ -93,21 +93,21 @@ export const META_UPGRADES: MetaUpgradeDef[] = [
   {
     id: 'nano_heal',
     name: '医疗纳米提纯',
-    description: '提纯修复纳米群活性，每级永久提升 +15% 治疗舱、宝箱修复与处决回血效果。',
+    description: '提纯修复纳米群活性，每级永久提升 +8% 治疗舱、宝箱修复与处决回血效果（满级 +32%）。',
     maxLevel: 4,
     baseCost: 50,
     costStep: 40,
-    valuePerLevel: 15,
+    valuePerLevel: 8,
     unit: '%',
   },
   {
     id: 'market_vip',
     name: '黑市VIP协议',
-    description: '解锁高权限黑市折扣协议，每级降低 8% 商店与锻造售价并提高稀有/史诗芯片概率。',
+    description: '解锁高权限黑市折扣协议，每级降低 5% 商店与锻造售价（满级 -20%）并温和提升稀有/史诗芯片概率。',
     maxLevel: 4,
     baseCost: 60,
     costStep: 50,
-    valuePerLevel: 8,
+    valuePerLevel: 5,
     unit: '%',
   },
 ];
@@ -499,7 +499,7 @@ export class MetaSave {
 
   public getStartShards(): number {
     const def = UPGRADE_MAP.get('start_shards');
-    const perLevel = def ? def.valuePerLevel : 25;
+    const perLevel = def ? def.valuePerLevel : 15;
     return (this.data.upgrades.start_shards ?? 0) * perLevel;
   }
 
@@ -513,19 +513,19 @@ export class MetaSave {
 
   public getHealEfficiencyMult(): number {
     const def = UPGRADE_MAP.get('nano_heal');
-    const perLevelPct = def ? def.valuePerLevel : 15;
+    const perLevelPct = def ? def.valuePerLevel : 8;
     return 1 + (this.data.upgrades.nano_heal ?? 0) * (perLevelPct / 100);
   }
 
   public getShopDiscountRatio(): number {
     const def = UPGRADE_MAP.get('market_vip');
-    const perLevelPct = def ? def.valuePerLevel : 8;
+    const perLevelPct = def ? def.valuePerLevel : 5;
     return Math.min(0.45, (this.data.upgrades.market_vip ?? 0) * (perLevelPct / 100));
   }
 
   public getRareDropBias(): number {
     const level = this.data.upgrades.market_vip ?? 0;
-    return Math.min(1, level * 0.22);
+    return Math.min(1, level * 0.13);
   }
 
   public getHeatLevel(): OverclockHeatLevel {

@@ -8,6 +8,7 @@ import {
   JUICE,
   PALETTE,
   TILE_SIZE,
+  computeSoftCappedDamageMult,
 } from '../../core/Config';
 import type {
   AABB,
@@ -211,14 +212,9 @@ export function activateAttackFrames(
   }
 
   const rect = computeAttackRect(p, step);
-  const isGuaranteedCrit =
-    chargeKind === 'blade_cleave'
-      ? true
-      : chargeKind === 'blade_rising' ||
-          chargeKind === 'blade_meteor' ||
-          chargeKind === 'hammer_quake'
-        ? isFullCharge
-        : Boolean(step.isCrit || isFinisher || isDashSlash);
+  // v1.1 Remove hardcoded guaranteed crit from charge skills (grant +20% bonus crit chance instead); preserve Blade Hit 5 & Dash Slash crit identity
+  const isGuaranteedCrit = Boolean(step.isCrit);
+  const bonusCritChance = isCharge ? 0.2 : 0;
   // v4.0 STRICT WEAPON IDENTITY: ONLY Rail Hammer breaks frontal shields & cracked walls!
   const breaksShield = isHeavy && Boolean(step.breaksShield);
   const breaksCrackedWall = isHeavy && Boolean(step.breaksCrackedWall);
@@ -305,6 +301,7 @@ export function activateAttackFrames(
     slashStyle,
     slashAngle,
     isCrit: isGuaranteedCrit,
+    bonusCritChance: bonusCritChance > 0 ? bonusCritChance : undefined,
     isFinisher,
     breaksShield,
     breaksCrackedWall,
@@ -403,15 +400,27 @@ export function activateAttackFrames(
     emitAfterimage(p, tier.cleaveDualFullMoon ? 'magenta' : 'cyan', 'bladeChargeCleave', 0);
     p.chargeForcedEmitted = 1;
 
-    // Lv.2 / Lv.3 残月重奏: schedule 0.14s delayed phantom echo half-moon cleave at cleave zone!
+    // Lv.2 / Lv.3 残月重奏: schedule 0.14s delayed phantom echo (pre-scaled once, isSecondaryProc prevents double-dip!)
     if (tier.cleaveHasEcho && tier.cleaveEchoDelaySec > 0) {
+      const echoBonusPool =
+        (modifiers.damageMult - 1) +
+        modifiers.chargeDamageBonus +
+        (hasCrimsonMod ? 0.25 : 0);
+      const echoDmg = Math.max(
+        1,
+        Math.round(
+          p.currentAttackDamage *
+            computeSoftCappedDamageMult(echoBonusPool) *
+            tier.cleaveEchoDamageRatio,
+        ),
+      );
       p.pendingChargeEchoes.push({
         timer: tier.cleaveEchoDelaySec,
         x: center.x,
         y: center.y,
         facing: p.facing,
         rect: { ...rect },
-        damage: Math.max(1, Math.round(p.currentAttackDamage * tier.cleaveEchoDamageRatio)),
+        damage: echoDmg,
         knockback: {
           x: Math.round(step.knockback.x * 0.55 * p.facing),
           y: Math.round(step.knockback.y * 0.55),
@@ -564,10 +573,14 @@ export function activateAttackFrames(
     if (isChargeQuake && isFullCharge) {
       spawnChargeTremorPillars(p, room);
       if (tier.hammerSpawnsTwinLightningPillars) {
-        spawnOrbitalLightningPillars(p, room, center.x, p.currentAttackDamage, [
-          p.facing * 76,
-          -p.facing * 64,
-        ]);
+        spawnOrbitalLightningPillars(
+          p,
+          room,
+          center.x,
+          p.currentAttackDamage,
+          [p.facing * 76, -p.facing * 64],
+          modifiers,
+        );
       }
     }
   }

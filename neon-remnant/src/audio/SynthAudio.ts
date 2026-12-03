@@ -33,6 +33,7 @@ export class SynthAudio implements AudioMixerController {
   private readonly enemyWorldSfx = new EnemyAndWorldSfx(this.graph, this.baker, this.samples);
   private readonly uiSfx = new UiSfx(this.graph, this.samples);
   private unsubscribers: Array<() => void> = [];
+  private prebakePromise: Promise<void> | null = null;
 
   constructor(bus: EventBus) {
     this.bindEvents(bus);
@@ -45,11 +46,36 @@ export class SynthAudio implements AudioMixerController {
     if (!ctx) return;
     this.bgm.init();
     this.samples.preload(ctx);
-    void this.baker.prebakeAll(
+    this.prebakePromise = this.baker.prebakeAll(
       ctx,
       (ir) => this.graph.installImpulseResponse(ir),
       () => this.graph.isDestroyed(),
     );
+  }
+
+  public createCaptureAudioStream(muteSpeakers = false): MediaStream | null {
+    this.unlock();
+    return this.graph.createCaptureAudioStream(muteSpeakers);
+  }
+
+  public async waitForAudioReady(timeoutMs = 6000): Promise<void> {
+    this.unlock();
+    const ctx = this.graph.getContext();
+    if (ctx && ctx.state === 'suspended') {
+      try { await ctx.resume(); } catch { /* ignore */ }
+    }
+    const readyWork = Promise.all([
+      this.samples.waitUntilReady().catch(() => undefined),
+      (this.prebakePromise ?? Promise.resolve()).catch(() => undefined),
+    ]).then(() => undefined);
+    const guard = new Promise<void>((resolve) => {
+      setTimeout(resolve, Math.max(500, timeoutMs));
+    });
+    await Promise.race([readyWork, guard]);
+  }
+
+  public setBossPhase2(active: boolean): void {
+    this.bgm.setBossPhase2(active);
   }
 
   public destroy(): void {

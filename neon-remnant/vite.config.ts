@@ -13,6 +13,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const norm = id.replaceAll('\\', '/');
+          if (norm.includes('/src/demo/')) return 'trailer-demo';
           if (norm.includes('/src/audio/')) return 'audio-engine';
           if (norm.includes('/src/assets/') || norm.includes('/src/render/')) return 'render-assets';
           if (norm.includes('/src/vfx/')) return 'vfx-engine';

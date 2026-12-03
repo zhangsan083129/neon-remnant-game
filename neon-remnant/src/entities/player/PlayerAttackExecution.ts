@@ -179,6 +179,7 @@ export function beginMorphAttack(
   p.currentAttackIsDashSlash = false;
   p.currentAttackIsAirSlash = false;
   p.currentAttackIsUpSlash = false;
+  p.consecutiveUpSlashes = 0;
   p.currentAttackIsDownSlash = false;
   p.currentAttackIsDrawSlash = !isHammerMorph && (wasSheathed || true);
   p.currentAttackIsAltSwing = false;
@@ -204,15 +205,10 @@ export function beginMorphAttack(
     p.nextComboStep = 0;
   }
   p.comboResetTimer = def.comboResetMs / 1000;
+  // v1.1 Clean base damage contract: baseDamage * stepMult * actionCombo (unified bonusPool resolved once in damageEnemy)
   p.currentAttackDamage = Math.max(
     1,
-    Math.round(
-      def.baseDamage *
-        step.damageMult *
-        modifiers.damageMult *
-        (1 + modifiers.morphAttackBonus) *
-        getActionComboDamageMult(p),
-    ),
+    Math.round(def.baseDamage * step.damageMult * getActionComboDamageMult(p)),
   );
   p.animTime = 0;
 
@@ -237,7 +233,8 @@ export function beginMorphAttack(
     });
     activateAttackFrames(p, room, modifiers, speedMult);
   } else {
-    // Fast leaping slam (95ms shortened startup + forward hop)
+    // v1.1 Balanced leaping slam (145ms startup + forward hop + writes standard hammer swing cooldown)
+    p.hammerCooldownTimer = COMBAT.HAMMER_SWING_COOLDOWN_SEC;
     const windupSec = (step.startupMs / 1000) / Math.sqrt(speedMult);
     p.attackPhase = 'windup';
     p.attackPhaseDuration = windupSec;
@@ -314,7 +311,6 @@ export function beginDashSlash(
   }
 
   const speedMult = getWeaponAttackSpeedMult(p, 'neon_blade', modifiers);
-  const crimsonIaiMult = p.activeWeaponModsRef?.has('blade_crimson_iai') ? 1.35 : 1;
   p.currentWeaponId = 'neon_blade';
   p.currentStep = DASH_SLASH_STEP;
   p.currentStepIndex = 4;
@@ -324,11 +320,7 @@ export function beginDashSlash(
   p.currentAttackDamage = Math.max(
     1,
     Math.round(
-      def.baseDamage *
-        DASH_SLASH_STEP.damageMult *
-        modifiers.damageMult *
-        crimsonIaiMult *
-        getActionComboDamageMult(p),
+      def.baseDamage * DASH_SLASH_STEP.damageMult * getActionComboDamageMult(p),
     ),
   );
   p.attackDir =
@@ -336,6 +328,7 @@ export function beginDashSlash(
   p.currentAttackIsDashSlash = true;
   p.currentAttackIsAirSlash = false;
   p.currentAttackIsUpSlash = false;
+  p.consecutiveUpSlashes = 0;
   p.currentAttackIsDownSlash = false;
   p.currentAttackIsDrawSlash = wasSheathed;
   p.currentAttackIsAltSwing = false;
@@ -476,6 +469,11 @@ export function beginAttack(
   p.currentAttackIsDashSlash = false;
   p.currentAttackIsAirSlash = isAirSlash;
   p.currentAttackIsUpSlash = isUpSlash;
+  if (isUpSlash) {
+    p.consecutiveUpSlashes += 1;
+  } else {
+    p.consecutiveUpSlashes = 0;
+  }
   p.currentAttackIsDownSlash = isDownSlash;
   p.currentAttackIsDrawSlash = wasSheathed;
   p.currentAttackIsAltSwing = isAltSwing;
@@ -500,16 +498,9 @@ export function beginAttack(
   p.nextComboStep = (stepIndex + 1) % def.steps.length;
   p.comboResetTimer = def.comboResetMs / 1000;
 
-  const pogoMult = isDownSlash ? 1 + p.cachedPogoDamageBonus : 1;
   p.currentAttackDamage = Math.max(
     1,
-    Math.round(
-      def.baseDamage *
-        step.damageMult *
-        modifiers.damageMult *
-        pogoMult *
-        getActionComboDamageMult(p),
-    ),
+    Math.round(def.baseDamage * step.damageMult * getActionComboDamageMult(p)),
   );
 
   if (wasSheathed) {
@@ -595,8 +586,9 @@ export function triggerDashSlashBounce(p: PlayerState, source: 'enemy' | 'bullet
     dirY: p.dashSlashDirY,
   });
 
-  if (p.cachedPogoResetsDash) {
+  if (p.cachedPogoResetsDash && p.pogoDashResetCooldown <= 0) {
     p.dashCooldown = 0;
+    p.pogoDashResetCooldown = COMBAT.POGO_DASH_RESET_ICD_SEC;
     p.bus.emit('vfx:floating_text', {
       x: center.x,
       y: p.y - 10,

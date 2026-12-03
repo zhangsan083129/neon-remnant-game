@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================================
-# NEON REMNANT v1.0.0 — Linux/macOS 一键编译签名 Android 正式版 APK 脚本
-# 输出: neon-remnant/release/霓虹残响_v1.0.0_Android.apk
+# NEON REMNANT v1.1.0 — Linux/macOS 一键编译签名 Android 正式版 APK 脚本
+# 输出: neon-remnant/release/霓虹残响_v1.1.0_Android.apk
 # ============================================================================
 set -euo pipefail
 
@@ -15,7 +15,7 @@ KEYSTORE_PASS="${NEON_KEYSTORE_PASSWORD:-NeonRemnantV1Release!}"
 KEY_PASS="${NEON_KEY_PASSWORD:-$KEYSTORE_PASS}"
 
 echo "============================================================"
-echo "  NEON REMNANT v1.0.0 // 霓虹残响 Android 正式版 APK 构建"
+echo "  NEON REMNANT v1.1.0 // 霓虹残响 Android 正式版 APK 构建"
 echo "============================================================"
 
 # 1. Auto-detect JAVA_HOME
@@ -106,7 +106,7 @@ if [ ! -f "$SIGNED_APK" ]; then
 fi
 
 mkdir -p "$RELEASE_DIR"
-OUT_APK="$RELEASE_DIR/霓虹残响_v1.0.0_Android.apk"
+OUT_APK="$RELEASE_DIR/霓虹残响_v1.1.0_Android.apk"
 cp -f "$SIGNED_APK" "$OUT_APK"
 
 echo ""

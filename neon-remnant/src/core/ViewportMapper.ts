@@ -21,6 +21,7 @@ export class ViewportMapper {
   private dpr = 1;
   private backingWidth = 0;
   private backingHeight = 0;
+  private forcedSize: { width: number; height: number } | null = null;
 
   constructor(baseCanvas: HTMLCanvasElement, overlayCanvas: HTMLCanvasElement) {
     this.baseCanvas = baseCanvas;
@@ -74,18 +75,36 @@ export class ViewportMapper {
     return this.overlayCanvas;
   }
 
+  public setForcedRenderSize(width: number | null, height?: number): void {
+    if (width === null || !height || width <= 0 || height <= 0) {
+      this.forcedSize = null;
+    } else {
+      this.forcedSize = { width: Math.round(width), height: Math.round(height) };
+    }
+    this.syncSize();
+  }
+
   /**
    * Ensures overlay backing store strictly matches `baseCanvas.clientWidth/Height * devicePixelRatio`.
    * Safe to call every frame (only reallocates canvas buffer on actual size/DPR changes).
    */
   public syncSize(): void {
-    const rect = this.baseCanvas.getBoundingClientRect();
-    const cssW = Math.max(1, rect.width || this.baseCanvas.clientWidth || LOGICAL_WIDTH);
-    const cssH = Math.max(1, rect.height || this.baseCanvas.clientHeight || LOGICAL_HEIGHT);
-    const dpr = Math.max(
-      1,
-      Math.min(4, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1),
-    );
+    let cssW: number;
+    let cssH: number;
+    let dpr: number;
+    if (this.forcedSize) {
+      cssW = this.forcedSize.width;
+      cssH = this.forcedSize.height;
+      dpr = 1;
+    } else {
+      const rect = this.baseCanvas.getBoundingClientRect();
+      cssW = Math.max(1, rect.width || this.baseCanvas.clientWidth || LOGICAL_WIDTH);
+      cssH = Math.max(1, rect.height || this.baseCanvas.clientHeight || LOGICAL_HEIGHT);
+      dpr = Math.max(
+        1,
+        Math.min(4, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1),
+      );
+    }
 
     const nextBackingW = Math.max(1, Math.round(cssW * dpr));
     const nextBackingH = Math.max(1, Math.round(cssH * dpr));

@@ -116,7 +116,7 @@ export function startPhaseDash(p: PlayerState, input: InputState, modifiers: Com
     p.squash.impulse(JUICE.DASH_STRETCH_X, JUICE.DASH_STRETCH_Y);
   }
 
-  if (modifiers.postDashGuaranteedCrit) {
+  if (modifiers.postDashGuaranteedCrit && p.postDashCritCooldown <= 0) {
     p.postDashCritReady = true;
   }
 

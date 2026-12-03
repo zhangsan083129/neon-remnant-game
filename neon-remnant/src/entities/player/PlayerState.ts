@@ -57,6 +57,7 @@ export class PlayerState {
   public shield = 0;
   public maxShield: number = COMBAT.PLAYER_BASE_SHIELD_CAP;
   public cheatUndying = false;
+  public cheatUndyingSilent = false;
   public lastCheatLockToastMs = 0;
 
   public activeWeapon: WeaponId = 'neon_blade';
@@ -214,6 +215,8 @@ export class PlayerState {
   public visorTrailShrinkTimer = 0;
 
   public postDashCritReady = false;
+  public postDashCritCooldown = 0;
+  public pogoDashResetCooldown = 0;
   public shards = 0;
   public kills = 0;
   public relics: Array<{ id: string; stacks: number }> = [];
@@ -244,12 +247,15 @@ export class PlayerState {
   public chargeForcedEmitted = 0;
   public morphForcedEmitted = 0;
 
-  // v3.0 / v4.0 Alternating 4-way combos, quick-swap morph & hold-to-charge (100% full + 2.5s cooldown) state
+  // v3.0 / v4.0 Alternating 4-way combos, quick-swap morph & hold-to-charge state
   public upSlashAltToggle = false;
+  public consecutiveUpSlashes = 0;
   public downSlashAltToggle = false;
   public airSlashAltToggle = false;
   public morphSwapWindow = 0;
   public morphFromWeapon: WeaponId = 'neon_blade';
+  public weaponSwapCooldown = 0;
+  public weaponSwapCooldownMax: number = COMBAT.WEAPON_SWAP_COOLDOWN_SEC;
   public attackHoldTimer = 0;
   public isCharging = false;
   public chargeProgress = 0;
@@ -446,8 +452,13 @@ export function resetPlayerPositionFields(p: PlayerState, x: number, y: number):
   p.phaseBarrierProccedThisDash = false;
   p.lastPogoTargetId = null;
   p.consecutiveSameTargetPogos = 0;
+  p.pogoDashResetCooldown = 0;
+  p.postDashCritCooldown = 0;
   p.postDashSlashWindow = 0;
   p.morphSwapWindow = 0;
+  p.weaponSwapCooldown = 0;
+  p.weaponSwapCooldownMax = COMBAT.WEAPON_SWAP_COOLDOWN_SEC;
+  p.consecutiveUpSlashes = 0;
   p.wallSliding = false;
   p.wallDir = 0;
   p.wallCoyoteTimer = 0;
@@ -548,12 +559,17 @@ export function resetPlayerRunFields(
   p.chiburiEmitted = false;
   p.lastPogoTargetId = null;
   p.consecutiveSameTargetPogos = 0;
+  p.pogoDashResetCooldown = 0;
+  p.postDashCritCooldown = 0;
   p.postDashSlashWindow = 0;
   p.upSlashAltToggle = false;
+  p.consecutiveUpSlashes = 0;
   p.downSlashAltToggle = false;
   p.airSlashAltToggle = false;
   p.morphSwapWindow = 0;
   p.morphFromWeapon = 'neon_blade';
+  p.weaponSwapCooldown = 0;
+  p.weaponSwapCooldownMax = COMBAT.WEAPON_SWAP_COOLDOWN_SEC;
   p.chargeCooldownTimer = 0;
   p.chargeCooldownReadyFlash = 0;
   p.currentRisingWaveDamage = 0;

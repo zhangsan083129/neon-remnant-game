@@ -6,8 +6,10 @@ import {
   PALETTE,
   PARRY_COUNTER_CONFIG,
   TELEGRAPH_FLOORS,
+  TILE_SIZE,
+  computeSoftCappedDamageMult,
 } from '../../core/Config';
-import type { ComputedBuildModifiers, Direction, Vec2 } from '../../types/game';
+import type { ComputedBuildModifiers, Direction, Vec2, WeaponModId } from '../../types/game';
 import type { Player } from '../Player';
 import {
   CHAIN_LIGHTNING_RANGE,
@@ -102,6 +104,7 @@ export function triggerSmallStormArcChain(
       canTriggerProcs: false,
       noHitstun: true,
       noKnockback: true,
+      isSecondaryProc: true,
       poiseDamage: DASH_ARC_CONFIG.POISE_DAMAGE,
     },
     player,
@@ -117,7 +120,8 @@ export function triggerChainLightning(
   modifiers: ComputedBuildModifiers,
   maxTargetsOverride?: number,
 ): void {
-  const chainDamage = Math.max(4, Math.round(critDamage * 0.45));
+  // v1.1 Derived 0.38x from final critDamage; marked isSecondaryProc so bonusPool/crit NEVER double-dip!
+  const chainDamage = Math.max(4, Math.round(critDamage * 0.38));
   const maxTargets = Math.max(1, Math.floor(maxTargetsOverride ?? modifiers.critChainCount));
   const visited = new Set<string>([origin.id]);
 
@@ -163,6 +167,7 @@ export function triggerChainLightning(
         breaksShield: false,
         isHeavy: false,
         canTriggerProcs: false,
+        isSecondaryProc: true,
         poiseDamage: 12,
       },
       player,
@@ -658,4 +663,148 @@ export function tryHandleRiotShieldHit(
     activatePogoOverloadCounter(ctx, enemy, player);
   }
   return 'blocked_hit';
+}
+
+/** v1.1 Poise Break Electromagnetic Nova AOE (base 18, secondary proc — zero double-dip) */
+export function triggerPoiseBreakNova(
+  ctx: EnemyContext,
+  enemy: EnemyRuntime,
+  center: Vec2,
+  player: Player,
+  modifiers: ComputedBuildModifiers,
+): void {
+  const novaStacks = Math.min(2, modifiers.poiseBreakNova);
+  const novaDamage = Math.max(
+    8,
+    Math.round(
+      18 *
+        (novaStacks <= 1 ? 1 : 1.55) *
+        computeSoftCappedDamageMult(modifiers.damageMult - 1),
+    ),
+  );
+  const novaRadius = 90;
+  ctx.bus.emit('combat:poise_nova', {
+    x: center.x,
+    y: center.y,
+    radius: novaRadius,
+    damage: novaDamage,
+  });
+  for (const other of ctx.enemies) {
+    if (other.id === enemy.id || other.dead || other.state === 'volatile_countdown') continue;
+    const oc = getCenterOf(other);
+    if (Math.hypot(oc.x - center.x, oc.y - center.y) <= novaRadius) {
+      const kbDir: Direction = oc.x >= center.x ? 1 : -1;
+      ctx.damageEnemy(
+        other,
+        {
+          rawDamage: novaDamage,
+          knockback: { x: kbDir * 145, y: -95 },
+          hitstopMs: 0,
+          shakeIntensity: 3.5,
+          facing: kbDir,
+          sourceX: center.x,
+          guaranteedCrit: false,
+          breaksShield: false,
+          isHeavy: false,
+          canTriggerProcs: false,
+          isSecondaryProc: true,
+          poiseDamage: 24,
+        },
+        player,
+        modifiers,
+      );
+    }
+  }
+}
+
+/** v1.1 Rail Hammer Sky Lightning Strike (0.45s ICD, single secondary-proc bolt + rail_cataclysm poise pulse) */
+export function triggerHammerSkyLightning(
+  ctx: EnemyContext,
+  enemy: EnemyRuntime,
+  center: Vec2,
+  player: Player,
+  modifiers: ComputedBuildModifiers,
+  hasRailCataclysm: boolean,
+  activeMods?: ReadonlySet<WeaponModId>,
+): void {
+  if (ctx.hammerThunderCooldown > 0) return;
+  const lightningStacks =
+    modifiers.hammerLightningStacks +
+    (activeMods?.has('hammer_orbital_strike') ? 1 : 0);
+  if (lightningStacks <= 0) return;
+
+  ctx.hammerThunderCooldown = COMBAT.HAMMER_THUNDER_ICD_SEC;
+  const baseThunder =
+    (20 + Math.max(0, lightningStacks - 1) * 10) * (hasRailCataclysm ? 1.35 : 1);
+  const strikeDmg = Math.max(
+    12,
+    Math.round(baseThunder * computeSoftCappedDamageMult(modifiers.damageMult - 1)),
+  );
+  ctx.bus.emit('combat:thunder_strike', {
+    x: center.x,
+    y: center.y,
+    damage: strikeDmg,
+  });
+  ctx.projectiles.push({
+    id: `p_thunder_${++ctx.projSeq}`,
+    owner: 'player',
+    kind: 'thunder_bolt',
+    x: center.x - 16,
+    y: Math.max(TILE_SIZE, enemy.y - 96),
+    vx: 0,
+    vy: 0,
+    w: 32,
+    h: enemy.h + 104,
+    damage: strikeDmg,
+    color: PALETTE.NEON_CYAN,
+    life: 0.24,
+    maxLife: 0.24,
+    piercing: true,
+    breaksShield: true,
+    canTriggerProcs: false,
+    isSecondaryProc: true,
+    poiseDamage: hasRailCataclysm ? 34 : 24,
+    staggerPower: 16,
+    hitIds: new Set<string>(),
+  });
+
+  if (hasRailCataclysm) {
+    const waveRadius = 68;
+    ctx.bus.emit('combat:shockwave', {
+      x: center.x,
+      y: center.y,
+      radius: waveRadius,
+      color: PALETTE.NEON_AMBER,
+    });
+    const pulseDmg = Math.max(
+      8,
+      Math.round(10 * computeSoftCappedDamageMult(modifiers.damageMult - 1)),
+    );
+    for (const other of ctx.enemies) {
+      if (other.id === enemy.id || other.dead || other.state === 'volatile_countdown') continue;
+      const oc = getCenterOf(other);
+      if (Math.hypot(oc.x - center.x, oc.y - center.y) <= waveRadius) {
+        const kbDir: Direction = oc.x >= center.x ? 1 : -1;
+        ctx.damageEnemy(
+          other,
+          {
+            rawDamage: pulseDmg,
+            knockback: { x: kbDir * 95, y: -55 },
+            hitstopMs: 0,
+            shakeIntensity: 2.2,
+            facing: kbDir,
+            sourceX: center.x,
+            guaranteedCrit: false,
+            breaksShield: false,
+            isHeavy: false,
+            canTriggerProcs: false,
+            isSecondaryProc: true,
+            poiseDamage: 22,
+          },
+          player,
+          modifiers,
+        );
+      }
+    }
+  }
 }

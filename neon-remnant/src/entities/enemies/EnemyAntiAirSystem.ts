@@ -87,9 +87,9 @@ export function getEnemyActiveDangerRect(ctx: EnemyContext, enemy: EnemyRuntime)
     case 'scrap_stalker':
       if (enemy.state === 'lunge') {
         return {
-          x: enemy.x + (enemy.facing > 0 ? 4 : -8),
+          x: enemy.facing > 0 ? enemy.x - 4 : enemy.x - 10,
           y: enemy.y + 2,
-          w: enemy.w + 4,
+          w: enemy.w + 14,
           h: enemy.h - 4,
         };
       }
@@ -97,9 +97,9 @@ export function getEnemyActiveDangerRect(ctx: EnemyContext, enemy: EnemyRuntime)
     case 'riot_enforcer':
       if (enemy.state === 'bash') {
         return {
-          x: enemy.facing > 0 ? enemy.x + 8 : enemy.x - 14,
+          x: enemy.facing > 0 ? enemy.x - 4 : enemy.x - 14,
           y: enemy.y + 2,
-          w: enemy.w + 6,
+          w: enemy.w + 18,
           h: enemy.h - 4,
         };
       }
@@ -122,9 +122,9 @@ export function getEnemyActiveDangerRect(ctx: EnemyContext, enemy: EnemyRuntime)
     case 'cyber_ronin':
       if (enemy.state === 'slash' || enemy.state === 'counter_slash') {
         return {
-          x: enemy.facing > 0 ? enemy.x - 2 : enemy.x - 28,
+          x: enemy.facing > 0 ? enemy.x - 4 : enemy.x - 28,
           y: enemy.y - 2,
-          w: enemy.w + 30,
+          w: enemy.w + 32,
           h: enemy.h + 4,
         };
       }
@@ -139,9 +139,9 @@ export function getEnemyActiveDangerRect(ctx: EnemyContext, enemy: EnemyRuntime)
     case 'boss_v09':
       if (enemy.state === 'slash_swing') {
         return {
-          x: enemy.facing > 0 ? enemy.x + enemy.w * 0.35 : enemy.x - 40,
+          x: enemy.facing > 0 ? enemy.x - 4 : enemy.x - 44,
           y: enemy.y + 2,
-          w: 44 + enemy.w * 0.65,
+          w: enemy.w + 48,
           h: enemy.h - 2,
         };
       }
@@ -158,9 +158,9 @@ export function getEnemyActiveDangerRect(ctx: EnemyContext, enemy: EnemyRuntime)
     case 'boss_chimera':
       if (enemy.state === 'claw_rush') {
         return {
-          x: enemy.facing > 0 ? enemy.x + enemy.w * 0.3 : enemy.x - 42,
+          x: enemy.facing > 0 ? enemy.x - 4 : enemy.x - 44,
           y: enemy.y + 4,
-          w: enemy.w * 0.7 + 44,
+          w: enemy.w + 48,
           h: enemy.h - 4,
         };
       }
@@ -171,9 +171,9 @@ export function getEnemyActiveDangerRect(ctx: EnemyContext, enemy: EnemyRuntime)
     case 'boss_seraph':
       if (enemy.state === 'blink_slash' || enemy.state === 'counter_slash') {
         return {
-          x: enemy.facing > 0 ? enemy.x + 4 : enemy.x - 42,
+          x: enemy.facing > 0 ? enemy.x - 4 : enemy.x - 42,
           y: enemy.y,
-          w: enemy.w + 38,
+          w: enemy.w + 46,
           h: enemy.h,
         };
       }
@@ -362,7 +362,7 @@ export function updateAntiAirStates(
     enemy.flameTickTimer -= dt;
     if (enemy.flameTickTimer <= 0) {
       enemy.flameTickTimer = 0.095;
-      const nozzleX = center.x + enemy.facing * 10;
+      const nozzleX = center.x + enemy.facing * 2;
       const nozzleY = enemy.y + 4;
       const aimAngle = enemy.facing > 0 ? -1.12 : -Math.PI + 1.12; // ~64° upward
       const jitter = (Math.random() - 0.5) * 0.22;
@@ -372,11 +372,11 @@ export function updateAntiAirStates(
         id: `flame_aa_${++ctx.projSeq}`,
         owner: 'enemy',
         kind: 'flame_jet',
-        x: nozzleX - 8,
+        x: nozzleX - 10,
         y: nozzleY - 8,
         vx: Math.cos(ang) * jetSpeed,
         vy: Math.sin(ang) * jetSpeed,
-        w: 16,
+        w: 20,
         h: 14,
         damage: ctx.scaledDamage(enemy, baseDmg),
         color: '#FF7B00',

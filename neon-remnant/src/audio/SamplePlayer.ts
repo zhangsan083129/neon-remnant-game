@@ -65,6 +65,7 @@ export interface SamplePlayOptions {
 export class SamplePlayer {
   private readonly buffers = new Map<SfxSampleKey, AudioBuffer>();
   private preloadStarted = false;
+  private preloadPromise: Promise<void> | null = null;
   private destroyed = false;
 
   /**
@@ -77,10 +78,18 @@ export class SamplePlayer {
     this.preloadStarted = true;
 
     const entries = Object.entries(SFX_MANIFEST) as Array<[SfxSampleKey, string | undefined]>;
+    const tasks: Array<Promise<void>> = [];
     for (let i = 0; i < entries.length; i++) {
       const [key, filename] = entries[i];
       if (!filename) continue;
-      void this.loadOne(ctx, key, `./sfx/${filename}`);
+      tasks.push(this.loadOne(ctx, key, `./sfx/${filename}`));
+    }
+    this.preloadPromise = Promise.all(tasks).then(() => undefined);
+  }
+
+  public async waitUntilReady(): Promise<void> {
+    if (this.preloadPromise) {
+      await this.preloadPromise;
     }
   }
 

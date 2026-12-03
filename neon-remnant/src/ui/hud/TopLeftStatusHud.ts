@@ -4,6 +4,7 @@ import {
   OVERCLOCK_HEAT_DEFS,
   PALETTE,
   PHASE_BARRIER_CONFIG,
+  computeSoftCappedDamageMult,
 } from '../../core/Config';
 import type {
   ActNumber,
@@ -289,7 +290,9 @@ export function renderTopLeftCluster(
   const row2H = 23;
   const weaponDef = build.getWeaponDef(player.activeWeapon);
   const weaponLv = build.getWeaponLevel(player.activeWeapon);
-  const effectiveAtk = Math.round(weaponDef.baseDamage * mods.damageMult);
+  const effectiveAtk = Math.round(
+    weaponDef.baseDamage * computeSoftCappedDamageMult(mods.damageMult - 1),
+  );
   const chargeLevel: ChargeEvolutionLevel =
     player.chargeLevel ?? build.getChargeLevel?.() ?? mods.chargeLevel ?? 1;
 
@@ -403,7 +406,25 @@ export function renderTopLeftCluster(
     ctx.fillText(`Lv.${weaponLv} ATK ${effectiveAtk}`, wStatPos.x, wStatPos.y, 60 * sx);
   }
 
-  // Dynamic swap hint pill (pulls live custom key/button from controls)
+  // Dynamic swap hint pill + v1.1 asymmetric (1.2s / 2.5s) weapon swap cooldown overlay & top progress strip
+  const swapCd = Math.max(0, player.weaponSwapCooldown ?? 0);
+  const swapCdMax = Math.max(
+    0.05,
+    player.weaponSwapCooldownMax ?? COMBAT.WEAPON_SWAP_COOLDOWN_SEC,
+  );
+  const swapOnCd = swapCd > 0.01;
+  const swapReadyRatio = swapOnCd ? clamp(1 - swapCd / swapCdMax, 0, 1) : 1;
+
+  if (swapOnCd) {
+    const stripX = wTop.x + accentW;
+    const stripFullW = Math.max(1, weaponW * sx - accentW - 1);
+    const stripH = Math.max(1.8, 1.8 * sy);
+    ctx.fillStyle = 'rgba(5, 7, 12, 0.72)';
+    ctx.fillRect(stripX, wTop.y + 0.5, stripFullW, stripH);
+    ctx.fillStyle = weaponDef.color;
+    ctx.fillRect(stripX, wTop.y + 0.5, stripFullW * swapReadyRatio, stripH);
+  }
+
   const swapBadgeText = controls
     ? controls.getActionDisplayLabel('swap_weapon', activeDevice)
     : activeDevice === 'gamepad'
@@ -413,22 +434,35 @@ export function renderTopLeftCluster(
         : 'Q';
   const swapFontPx = Math.max(7, 6.2 * scale);
   ctx.font = `700 ${swapFontPx}px ${FONT_STACK}`;
-  const swapTextLogicalW = ctx.measureText(swapBadgeText).width / Math.max(0.01, sx);
+  const swapDisplayText = swapOnCd ? swapCd.toFixed(1) : swapBadgeText;
+  const swapTextLogicalW = ctx.measureText(swapDisplayText).width / Math.max(0.01, sx);
   const qLogicalW = clamp(swapTextLogicalW + 6, 15, 24);
   const qX = panelX + weaponW - qLogicalW - 3;
   const qPos = transform.logicalToScreen(qX, row2Y + 4.5);
   const qW = qLogicalW * sx;
   const qH = 11.2 * sy;
   traceRoundedRect(ctx, qPos.x, qPos.y, qW, qH, Math.max(2, 2 * scale));
-  ctx.fillStyle = PALETTE.STEEL_DARK;
+  ctx.fillStyle = swapOnCd ? 'rgba(5, 7, 12, 0.92)' : PALETTE.STEEL_DARK;
   ctx.fill();
-  ctx.strokeStyle = PALETTE.STEEL_LIGHT;
+  if (swapOnCd) {
+    ctx.save();
+    ctx.clip();
+    const fillH = qH * swapReadyRatio;
+    ctx.fillStyle =
+      player.activeWeapon === 'rail_hammer'
+        ? 'rgba(255, 174, 0, 0.28)'
+        : 'rgba(0, 240, 255, 0.28)';
+    ctx.fillRect(qPos.x, qPos.y + qH - fillH, qW, fillH);
+    ctx.restore();
+    traceRoundedRect(ctx, qPos.x, qPos.y, qW, qH, Math.max(2, 2 * scale));
+  }
+  ctx.strokeStyle = swapOnCd ? PALETTE.STEEL_MID : PALETTE.STEEL_LIGHT;
   ctx.lineWidth = Math.max(1, 0.55 * scale);
   ctx.stroke();
 
-  ctx.fillStyle = PALETTE.TEXT_LIGHT;
+  ctx.fillStyle = swapOnCd ? PALETTE.NEON_AMBER : PALETTE.TEXT_LIGHT;
   ctx.textAlign = 'center';
-  ctx.fillText(swapBadgeText, qPos.x + qW * 0.5, qPos.y + qH * 0.5 + 0.5, qW - 3 * sx);
+  ctx.fillText(swapDisplayText, qPos.x + qW * 0.5, qPos.y + qH * 0.5 + 0.5, qW - 3 * sx);
   ctx.textAlign = 'left';
 
   // Post-dash guaranteed crit indicator pip

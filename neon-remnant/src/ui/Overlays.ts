@@ -37,7 +37,7 @@ import { showEndScreen, showPauseMenu, showRunEnd, showTitle } from './modals/Ti
 export type { ShopRerollOptions, TitleOverlayOptions, TitleSettingsModalOptions };
 
 // ============================================================================
-// NEON REMNANT v1.0.0 — Scoped Cyber-Neon DOM Overlays Facade
+// NEON REMNANT v1.1.0 — Scoped Cyber-Neon DOM Overlays Facade
 // (Delegates rendering & interaction to src/ui/modals/* + src/ui/overlays.css)
 // ============================================================================
 

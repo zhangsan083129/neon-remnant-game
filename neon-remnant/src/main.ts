@@ -11,3 +11,9 @@ if (!canvas || !overlay) {
 
 const game = new Game(canvas, overlay, hiDpiCanvas);
 game.start();
+
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('trailer') === '1') {
+  void import('./demo/TrailerDirector').then(({ startTrailerMode }) => {
+    startTrailerMode(game);
+  });
+}

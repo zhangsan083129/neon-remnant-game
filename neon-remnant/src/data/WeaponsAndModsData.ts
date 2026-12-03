@@ -8,7 +8,8 @@ import { CHARGE_LEVEL_CONFIG, COMBAT, PALETTE } from './PaletteAndCombatData';
 export const WEAPON_BALANCE = {
   NEON_BLADE_BASE_DAMAGE: 11,
   RAIL_HAMMER_BASE_DAMAGE: 28,
-  WEAPON_LEVEL_DAMAGE_STEP: 0.32,
+  WEAPON_LEVEL_DAMAGE_STEP: 0.20,
+  MAX_WEAPON_LEVEL: 4,
 } as const;
 
 /** v8.0 Expanded Weapon Definitions (5-Hit Cyber Katana Combo + 2-Hit Rail Hammer Combo) */
@@ -202,8 +203,8 @@ export const WEAPON_MOD_POOL: WeaponModDef[] = [
     weaponId: 'neon_blade',
     name: '赤红残月核心',
     description:
-      '八向冲刺瞬斩与蓄力 180° 半月斩伤害 +35%，暴击必定触发延时次元斩（三阶满月奥义额外追加 1 道次元斩）。',
-    shortEffect: '冲刺斩/半月斩 +35% / 必触发次元斩',
+      '八向冲刺瞬斩与蓄力 180° 半月斩伤害 +25%（计入统一增伤池），命中必定触发延时次元斩。',
+    shortEffect: '冲刺斩/半月斩 +25% / 必触发次元斩',
     cost: 130,
     accentColor: PALETTE.SPIRE_CRIMSON,
   },

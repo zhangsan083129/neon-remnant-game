@@ -1,6 +1,6 @@
 ﻿# ============================================================================
-# NEON REMNANT v1.0.0 — Windows 一键编译签名 Android 正式版 APK 脚本
-# 输出: neon-remnant/release/霓虹残响_v1.0.0_Android.apk
+# NEON REMNANT v1.1.0 — Windows 一键编译签名 Android 正式版 APK 脚本
+# 输出: neon-remnant/release/霓虹残响_v1.1.0_Android.apk
 # ============================================================================
 
 $ErrorActionPreference = 'Stop'
@@ -15,7 +15,7 @@ $KeyStorePass = if ($env:NEON_KEYSTORE_PASSWORD) { $env:NEON_KEYSTORE_PASSWORD }
 $KeyPass = if ($env:NEON_KEY_PASSWORD) { $env:NEON_KEY_PASSWORD } else { $KeyStorePass }
 
 Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host '  NEON REMNANT v1.0.0 // 霓虹残响 Android 正式版 APK 构建' -ForegroundColor Cyan
+Write-Host '  NEON REMNANT v1.1.0 // 霓虹残响 Android 正式版 APK 构建' -ForegroundColor Cyan
 Write-Host '============================================================' -ForegroundColor Cyan
 
 # 1. Auto-detect JAVA_HOME (JDK 17 / 21)
@@ -78,7 +78,7 @@ if ($missingEnv.Count -gt 0) {
     Write-Host '        powershell -ExecutionPolicy Bypass -File scripts\build-android-apk.ps1'
     Write-Host ''
     Write-Host '[免环境替代方案] 你也可以直接推送代码到 GitHub，在 Actions 中点击运行' -ForegroundColor Green
-    Write-Host '                 "Release v1.0.0 (Windows / Linux / Android)" 云端自动打包并下载已签名 APK！' -ForegroundColor Green
+    Write-Host '                 "Release v1.1.0 (Windows / Linux / Android)" 云端自动打包并下载已签名 APK！' -ForegroundColor Green
     Write-Host '==================================================' -ForegroundColor Cyan
     exit 1
 }
@@ -138,7 +138,7 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
-    $OutApk = Join-Path $ReleaseDir '霓虹残响_v1.0.0_Android.apk'
+    $OutApk = Join-Path $ReleaseDir '霓虹残响_v1.1.0_Android.apk'
     Copy-Item -Force $SignedApk $OutApk
 
     Write-Host ''

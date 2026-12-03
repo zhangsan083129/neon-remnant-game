@@ -4,10 +4,13 @@ neon-remnant/node_modules/
 neon-remnant/dist/
 neon-remnant/release/
 
-# Local Distribution Packages & Legacy Backups (keep repo lightweight)
-NEON_REMNANT_v1.0.0_成品发布包/
+# Local Distribution Packages, Trailer Videos & Legacy Backups (keep repo lightweight)
+NEON_REMNANT_v*_成品发布包/
+trailer_clips/
 _backup_originals/
 .wrangler/
+*.mp4
+*.webm
 *.zip
 *.tar.gz
 *.exe

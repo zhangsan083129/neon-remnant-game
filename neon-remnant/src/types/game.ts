@@ -748,6 +748,10 @@ export interface AttackHitbox {
   /** v8.0 Hammer air spin slam phase markers */
   isHammerAirSpin?: boolean;
   isHammerAirSlam?: boolean;
+  /** v1.1 Skill-inherent bonus crit chance (subject to global 75% cap) */
+  bonusCritChance?: number;
+  /** v1.1 Secondary/derived proc hitbox (skips bonusPool & crit re-multiply) */
+  isSecondaryProc?: boolean;
   hitEntityIds: Set<string>;
 }
 
@@ -845,6 +849,12 @@ export interface ProjectileEntity {
   chargeLevel?: ChargeEvolutionLevel;
   /** v8.0 Cross slant angle in radians for Lv.3 rising wave twin crossed giant waves */
   crossAngleRad?: number;
+  /** v1.1 Skill-inherent bonus damage % added into unified bonusPool */
+  bonusDamagePct?: number;
+  /** v1.1 Skill-inherent bonus crit chance (subject to global 75% cap) */
+  bonusCritChance?: number;
+  /** v1.1 Secondary/derived proc projectile (skips bonusPool & crit re-multiply) */
+  isSecondaryProc?: boolean;
   hitIds: Set<string>;
 }
 
@@ -1209,6 +1219,9 @@ export interface PlayerSnapshot {
   isChargeReleasing?: boolean;
   isMorphAttacking?: boolean;
   morphWindowActive?: boolean;
+  /** v1.1 Global weapon swap cooldown & max duration */
+  weaponSwapCooldown?: number;
+  weaponSwapCooldownMax?: number;
   chargeCooldown?: number;
   chargeCooldownMax?: number;
   chargeCooldownReadyFlash?: number;
@@ -1474,6 +1487,14 @@ export interface PauseMenuState {
   flaskMaxCharges?: number;
   /** v1.0.0 Built-in Cheat Mode live toggle status */
   cheatModeEnabled?: boolean;
+  /** v1.1 Live build combat stats summary for Pause Build tab transparency */
+  buildStats?: {
+    totalDamageMult: number;
+    critChance: number;
+    critDamageMult: number;
+    attackSpeedMult: number;
+    chargeSpeedMult: number;
+  };
 }
 
 export interface PauseMenuCallbacks {
@@ -2393,4 +2414,5 @@ export interface HighDpiOverlayRenderState {
   heatLevel?: OverclockHeatLevel;
   trialActive?: boolean;
   trialTimeLeft?: number;
+  trailerCleanHud?: boolean;
 }

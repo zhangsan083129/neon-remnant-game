@@ -7,6 +7,7 @@ import {
   PALETTE,
   PHASE_BARRIER_CONFIG,
   POISE_WAKEUP_DURATION,
+  POISE_WAKEUP_LIGHT_DURATION,
   TELEGRAPH_FLOORS,
 } from '../../core/Config';
 import type {
@@ -22,6 +23,7 @@ import type {
 import type { Player } from '../Player';
 import {
   NON_DEFLECTABLE_PROJECTILES,
+  isAntiAirEnemyType,
   isBossType,
   getCenterOf,
   clamp,
@@ -47,11 +49,20 @@ export function triggerPoiseWakeup(
   playerCenter: Vec2,
   playerAlive: boolean,
 ): void {
+  const usesHeavyWakeup =
+    enemy.heavyArmor || Boolean(enemy.eliteAffix) || isBossType(enemy.type);
+  const wakeupDur = usesHeavyWakeup
+    ? POISE_WAKEUP_DURATION
+    : POISE_WAKEUP_LIGHT_DURATION;
+
   enemy.poise = enemy.maxPoise;
-  enemy.poiseWakeupTimer = POISE_WAKEUP_DURATION;
-  enemy.poiseWakeupMax = POISE_WAKEUP_DURATION;
+  enemy.poiseWakeupTimer = wakeupDur;
+  enemy.poiseWakeupMax = wakeupDur;
   enemy.hitStunTimer = 0;
   enemy.postStunBreatherTimer = 0;
+  enemy.consecutiveHitstunHits = 0;
+  enemy.hitstunChainResetTimer = 0;
+  enemy.consecutiveAirUpSlashHits = 0;
   enemy.rollerExposed = false;
 
   const c = getCenterOf(enemy);
@@ -60,7 +71,7 @@ export function triggerPoiseWakeup(
     enemyType: enemy.type,
     x: c.x,
     y: c.y,
-    durationSec: POISE_WAKEUP_DURATION,
+    durationSec: wakeupDur,
   });
 
   if (isBossType(enemy.type)) {
@@ -79,6 +90,12 @@ export function triggerPoiseWakeup(
   const dirToPlayer: Direction = dx >= 0 ? 1 : -1;
   enemy.facing = dirToPlayer;
   enemy.attackCooldown = Math.min(enemy.attackCooldown, 0.25);
+
+  // v1.1 Smart Overhead/Overlap Anti-Air Wakeup: if player hovers above, counter upward instead of whiffing horizontally!
+  if (absDx < 48 && dy < -20 && isAntiAirEnemyType(enemy.type)) {
+    ctx.startAntiAirTelegraph(enemy, playerCenter, true);
+    return;
+  }
 
   const isHoverUnit =
     enemy.type === 'sniper_drone' ||
@@ -600,6 +617,7 @@ export function applyPlayerAttack(
       }
 
       hitbox.hitEntityIds.add(enemy.id);
+      const isSecondary = Boolean(hitbox.isSecondaryProc || hitbox.isPhantomEcho);
       const hitResult = ctx.damageEnemy(
         enemy,
         {
@@ -609,10 +627,10 @@ export function applyPlayerAttack(
           shakeIntensity: hitbox.shakeIntensity,
           facing: hitbox.facing,
           sourceX: playerCenter.x,
-          guaranteedCrit: Boolean(hitbox.isCrit),
+          guaranteedCrit: !isSecondary && Boolean(hitbox.isCrit),
           breaksShield: Boolean(hitbox.breaksShield),
           isHeavy: Boolean(hitbox.isHeavy),
-          canTriggerProcs: true,
+          canTriggerProcs: !isSecondary,
           hitbox,
           isChargeAttack: Boolean(hitbox.isChargeAttack),
           isMorphAttack: Boolean(hitbox.isMorphAttack),
@@ -620,6 +638,8 @@ export function applyPlayerAttack(
           staggerPower: hitbox.staggerPower,
           triggersDimensionalCut: Boolean(hitbox.triggersDimensionalCut),
           poiseDamage: hitbox.poiseDamage,
+          bonusCritChance: hitbox.bonusCritChance,
+          isSecondaryProc: isSecondary,
           activeWeaponMods: resolvedWeaponMods,
         },
         player,

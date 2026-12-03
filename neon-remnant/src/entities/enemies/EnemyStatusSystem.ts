@@ -3,6 +3,7 @@ import {
   FROST_MATRIX_CONFIG,
   JUICE,
   PALETTE,
+  computeSoftCappedDamageMult,
 } from '../../core/Config';
 import type {
   AABB,
@@ -60,6 +61,16 @@ export function tickEnemyStatusAndAffixes(
   }
   if (enemy.poiseWakeupTimer > 0) {
     enemy.poiseWakeupTimer = Math.max(0, enemy.poiseWakeupTimer - dt);
+  }
+  if (enemy.grounded && enemy.consecutiveAirUpSlashHits > 0) {
+    enemy.consecutiveAirUpSlashHits = 0;
+  }
+  if (enemy.hitstunChainResetTimer > 0) {
+    enemy.hitstunChainResetTimer = Math.max(0, enemy.hitstunChainResetTimer - dt);
+    if (enemy.hitstunChainResetTimer === 0) {
+      enemy.consecutiveHitstunHits = 0;
+      enemy.consecutiveAirUpSlashHits = 0;
+    }
   }
   if (enemy.chimeraReflectedTimer > 0) {
     enemy.chimeraReflectedTimer = Math.max(0, enemy.chimeraReflectedTimer - dt);
@@ -275,7 +286,7 @@ export function tickEnemyStatusAndAffixes(
   if (enemy.attackCooldown > 0) {
     enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
   }
-  if (enemy.turnDelayTimer > 0) {
+  if (enemy.turnDelayTimer > 0 && enemy.state !== 'march') {
     enemy.turnDelayTimer = Math.max(0, enemy.turnDelayTimer - dt);
   }
 
@@ -287,7 +298,10 @@ export function tickEnemyStatusAndAffixes(
       enemy.acidTickTimer += COMBAT.ACID_DOT_TICK;
       const tickDmg = Math.max(
         2,
-        Math.round((4 + 3 * Math.max(0, enemy.acidStacks - 1)) * modifiers.damageMult),
+        Math.round(
+          (4 + 3 * Math.max(0, enemy.acidStacks - 1)) *
+            computeSoftCappedDamageMult(modifiers.damageMult - 1),
+        ),
       );
       ctx.applyAcidTick(enemy, tickDmg, player, modifiers);
       if (enemy.dead || enemy.state === 'volatile_countdown') return true;
@@ -319,11 +333,12 @@ export function tickEnemyStatusAndAffixes(
           shakeIntensity: 3.8,
           facing: enemy.dimCutFacing,
           sourceX: dimCenter.x - enemy.dimCutFacing * 20,
-          guaranteedCrit: true,
+          guaranteedCrit: false,
           breaksShield: false,
           isHeavy: false,
           canTriggerProcs: false,
           isChargeAttack: true,
+          isSecondaryProc: true,
           staggerPower: 18,
           poiseDamage: 20,
           activeWeaponMods,

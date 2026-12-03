@@ -144,6 +144,10 @@ export function showPauseMenu(
     const synergies = state.activeSynergies ?? [];
     const mods = state.activeWeaponMods ?? [];
     const relics = state.ownedRelics ?? [];
+    const stats = state.buildStats;
+    const totalDmgText = stats ? `×${stats.totalDamageMult.toFixed(2)}` : '×1.00';
+    const critRatePct = stats ? Math.round(stats.critChance * 100) : 8;
+    const critDmgPct = stats ? Math.round(stats.critDamageMult * 100) : 150;
 
     const badgesHtml =
       synergies.length > 0 || mods.length > 0
@@ -216,6 +220,14 @@ export function showPauseMenu(
             <span class="nr-build-metric-label">蓄力奥义阶位</span>
             <span class="nr-build-metric-val" style="color:${escapeHtml(chargeCfg.accentColor)}">Lv.${chargeLevel} · ${escapeHtml(chargeShort)}</span>
           </div>
+          <div class="nr-build-metric">
+            <span class="nr-build-metric-label">总增伤倍率（含软上限）</span>
+            <span class="nr-build-metric-val" style="color:#00f0ff">${totalDmgText}</span>
+          </div>
+          <div class="nr-build-metric">
+            <span class="nr-build-metric-label">暴击率 / 暴击伤害</span>
+            <span class="nr-build-metric-val" style="color:#ff2a85">${critRatePct}% / ${critDmgPct}%</span>
+          </div>
         </div>
 
         <div class="nr-settings-card">
@@ -279,7 +291,7 @@ export function showPauseMenu(
           {
             keys: '<span class="nr-touch-tag">[切·锤 / 切·刃]</span>',
             name: '切武变形斩',
-            desc: '攻击收招瞬间点击切武触发高速变形斩，无缝衔接高频连斩与重锤压制。',
+            desc: '攻击判定后段/收招瞬间点击切武触发变形斩（锤切刃 CD 1.2s，刃切锤 CD 2.5s）。',
           },
           {
             keys: '<span class="nr-touch-tag">[血瓶] · [跳跃] · 下拉下穿</span>',
@@ -311,7 +323,7 @@ export function showPauseMenu(
           {
             keys: `<span class="nr-key">${escapeHtml(swapKey)} / ${escapeHtml(swapGp)}</span>`,
             name: '切武变形斩',
-            desc: '攻击收招瞬间切换武器可触发高速变形斩，无缝衔接高频连斩与重锤压制。',
+            desc: '攻击判定后段/收招瞬间切换武器可触发变形斩（锤切刃 CD 1.2s，刃切锤 CD 2.5s）。',
           },
           {
             keys: `<span class="nr-key">${escapeHtml(flaskKey)} / ${escapeHtml(flaskGp)}</span> · <span class="nr-key">${escapeHtml(jumpKey)}/${escapeHtml(jumpGp)}</span> · <span class="nr-key">${escapeHtml(interactKey)}/${escapeHtml(interactGp)}</span>`,

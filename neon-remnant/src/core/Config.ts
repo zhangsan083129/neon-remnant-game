@@ -102,10 +102,10 @@ export const COMBO_RANK_TIERS: readonly ComboRankTierDef[] = [
 
 export const ACTION_COMBO = {
   MAX_STACKS: COMBO_MAX,
-  /** +0.7% damage per stack, max +35% (1.35x at 50 stacks) */
-  DAMAGE_BONUS_PER_STACK: 0.007,
-  MAX_DAMAGE_BONUS: 0.35,
-  MAX_DAMAGE_MULT: 1.35,
+  /** v1.1 +0.44% damage per stack, max +22% (1.22x at S rank 50 stacks) */
+  DAMAGE_BONUS_PER_STACK: 0.0044,
+  MAX_DAMAGE_BONUS: 0.22,
+  MAX_DAMAGE_MULT: 1.22,
   /** Effective hit gains (whiffs NEVER add combo) */
   GAIN_MELEE_NORMAL: 1,
   GAIN_MELEE_HEAVY: 2,
@@ -185,9 +185,10 @@ export const KATANA_TIMING = {
   ACTIVE_PARRY_WINDOW_MS: 48,
 } as const;
 
-/** v7.0 Poise break wakeup hyperarmor (80% poise DR, immune to hitstun, 100% HP damage) */
-export const POISE_WAKEUP_DURATION = 1.15;
-export const POISE_WAKEUP_POISE_DR = 0.8;
+/** v7.0 / v1.1 Poise break wakeup hyperarmor (85% poise DR, immune to hitstun, 100% HP damage) */
+export const POISE_WAKEUP_DURATION = 1.35;
+export const POISE_WAKEUP_LIGHT_DURATION = 1.05;
+export const POISE_WAKEUP_POISE_DR = 0.85;
 
 /** v7.0 Global minimum telegraph floors enforced AFTER actScale.telegraphMult & heat.telegraphMult */
 export const TELEGRAPH_FLOORS = {

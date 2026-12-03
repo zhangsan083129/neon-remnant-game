@@ -41,6 +41,8 @@ export class AudioMasteringGraph {
   private bgmPauseGain: GainNode | null = null;
   private uiBus: GainNode | null = null;
   private masterGain: GainNode | null = null;
+  private speakerGain: GainNode | null = null;
+  private captureDest: MediaStreamAudioDestinationNode | null = null;
   private slowMoFilter: BiquadFilterNode | null = null;
   private ambientSlowMoFilter: BiquadFilterNode | null = null;
   private convolver: ConvolverNode | null = null;
@@ -153,6 +155,8 @@ export class AudioMasteringGraph {
 
         const master = ctx.createGain();
         master.gain.setValueAtTime(this.computeMasterGain(), now);
+        const speakerGain = ctx.createGain();
+        speakerGain.gain.setValueAtTime(1.0, now);
 
         sfxBus.connect(sfxDryGain); sfxDryGain.connect(slowMoFilter);
         sfxBus.connect(reverbPreHp); reverbPreHp.connect(convolver);
@@ -163,12 +167,14 @@ export class AudioMasteringGraph {
         ambientSlowMoFilter.connect(mixBus);
         uiBus.connect(mixBus);
         mixBus.connect(saturator); saturator.connect(highShelf);
-        highShelf.connect(compressor); compressor.connect(master); master.connect(ctx.destination);
+        highShelf.connect(compressor); compressor.connect(master);
+        master.connect(speakerGain); speakerGain.connect(ctx.destination);
 
         this.ctx = ctx; this.sfxBus = sfxBus; this.whiffSubBus = whiffSubBus; this.whiffDuckGain = whiffDuckGain;
         this.impactSubBus = impactSubBus; this.bgmBus = bgmBus; this.bgmDuckGain = bgmDuckGain;
         this.bgmPauseFilter = bgmPauseFilter; this.bgmPauseGain = bgmPauseGain; this.uiBus = uiBus;
-        this.masterGain = master; this.slowMoFilter = slowMoFilter; this.ambientSlowMoFilter = ambientSlowMoFilter;
+        this.masterGain = master; this.speakerGain = speakerGain;
+        this.slowMoFilter = slowMoFilter; this.ambientSlowMoFilter = ambientSlowMoFilter;
         this.convolver = convolver; this.reverbWetGain = reverbWetGain;
         this.noiseBuffer = createWhiteNoiseBuffer(ctx, 1.8);
         this.ambientNoiseBuffer = createSeamlessAmbientNoiseBuffer(ctx, 4.0);
@@ -200,6 +206,27 @@ export class AudioMasteringGraph {
     }
   }
 
+  public createCaptureAudioStream(muteSpeakers = false): MediaStream | null {
+    try {
+      this.unlock();
+      if (!this.ctx || !this.masterGain) return null;
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => {});
+      }
+      if (!this.captureDest) {
+        if (typeof this.ctx.createMediaStreamDestination !== 'function') return null;
+        this.captureDest = this.ctx.createMediaStreamDestination();
+        this.masterGain.connect(this.captureDest);
+      }
+      if (this.speakerGain) {
+        this.speakerGain.gain.setValueAtTime(muteSpeakers ? 0.0 : 1.0, this.ctx.currentTime);
+      }
+      return this.captureDest.stream;
+    } catch {
+      return null;
+    }
+  }
+
   public installImpulseResponse(buffer: AudioBuffer): void {
     if (this.destroyed || !this.ctx || !this.convolver || !this.reverbWetGain) return;
     try {
@@ -219,6 +246,11 @@ export class AudioMasteringGraph {
       this.slowMoBed = null;
     }
     if (this.ctx) {
+      if (this.captureDest) {
+        try { this.masterGain?.disconnect(this.captureDest); } catch { /* ignore */ }
+        this.captureDest = null;
+      }
+      this.speakerGain = null;
       void this.ctx.close().catch(() => {});
       this.ctx = null;
       this.sfxBus = this.whiffSubBus = this.whiffDuckGain = this.impactSubBus = null;

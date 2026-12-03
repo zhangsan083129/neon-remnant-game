@@ -65,18 +65,20 @@ export const COMBAT = {
   HAMMER_SWING_COOLDOWN_SEC: 0.56,
   HAMMER_SHOCKWAVE_MULT: 0.45,
   HAMMER_SHOCKWAVE_LIFE_SEC: 0.24,
-  HAMMER_MORPH_SLAM_MULT: 1.35,
+  HAMMER_MORPH_SLAM_MULT: 1.28,
   HAMMER_CHARGE_QUAKE_MULT: 2.25,
   CHARGE_HOLD_THRESHOLD_SEC: 0.2,
-  /** v8.0 Dedicated Blade free-charge fill time (0.68s) vs Hammer fill time (0.85s) */
-  BLADE_CHARGE_TIME: 0.68,
-  HAMMER_CHARGE_TIME: 0.85,
-  CHARGE_FILL_DURATION_SEC: 0.85,
-  CHARGE_MIN_FILL_DURATION_SEC: 0.32,
-  /** v8.0 Short post-release recovery reset replacing old 2.5s charge lock */
-  CHARGE_RESET_COOLDOWN: 0.22,
-  /** @deprecated Use CHARGE_RESET_COOLDOWN (0.22s) */
-  CHARGE_COOLDOWN_SEC: 0.22,
+  /** v1.1 Balanced Blade free-charge fill time (0.78s) vs Hammer fill time (0.96s) */
+  BLADE_CHARGE_TIME: 0.78,
+  HAMMER_CHARGE_TIME: 0.96,
+  CHARGE_FILL_DURATION_SEC: 0.96,
+  CHARGE_MIN_FILL_DURATION_SEC: 0.48,
+  BLADE_CHARGE_MIN_FILL_SEC: 0.48,
+  HAMMER_CHARGE_MIN_FILL_SEC: 0.58,
+  /** v1.1 Post-release charge cooldown (0.65s) preventing zero-lag charge spam */
+  CHARGE_RESET_COOLDOWN: 0.65,
+  /** @deprecated Use CHARGE_RESET_COOLDOWN (0.65s) */
+  CHARGE_COOLDOWN_SEC: 0.65,
   CHARGE_REQUIRE_FULL: true,
   CHARGE_MOVE_SPEED_MULT: 1.0,
   /** v8.0 Blade maintains 100% run speed while charging; Hammer moves at 42% */
@@ -90,8 +92,14 @@ export const COMBAT = {
   BLADE_CHARGE_RISING_WAVE_MULT: 1.35,
   BLADE_CHARGE_RISING_WAVE_VY: -480,
   BLADE_CHARGE_METEOR_MULT: 1.65,
-  BLADE_CHARGE_DIMCUT_MULT: 0.25,
-  MORPH_SWAP_WINDOW_SEC: 0.24,
+  BLADE_CHARGE_DIMCUT_MULT: 0.24,
+  MORPH_SWAP_WINDOW_SEC: 0.26,
+  /** v1.1 Base weapon swap cooldown (Hammer -> Blade: 1.2s) */
+  WEAPON_SWAP_COOLDOWN_SEC: 1.2,
+  /** v1.1 Swap cooldown after swapping Blade -> Hammer (waiting to swap Hammer -> Blade: 1.2s) */
+  WEAPON_SWAP_TO_BLADE_COOLDOWN_SEC: 1.2,
+  /** v1.1 Asymmetric swap cooldown after swapping Hammer -> Blade (waiting to swap Blade -> Hammer: 2.5s) */
+  WEAPON_SWAP_TO_HAMMER_COOLDOWN_SEC: 2.5,
   BOSS_STAGGER_THRESHOLD: 100,
   BOSS_STAGGER_DURATION_SEC: 2.0,
   BOSS_STAGGER_DAMAGE_MULT: 1.35,
@@ -109,7 +117,7 @@ export const COMBAT = {
   POISE_DMG_BLADE_FINISHER: 30,
   POISE_DMG_BLADE_CHARGE: 45,
   POISE_DMG_HAMMER_LIGHT: 62,
-  POISE_DMG_HAMMER_MORPH: 120,
+  POISE_DMG_HAMMER_MORPH: 82,
   POISE_DMG_HAMMER_CHARGE: 180,
   ACID_POOL_DURATION_SEC: 2.5,
   ACID_POOL_TICK_SEC: 0.45,
@@ -126,7 +134,16 @@ export const COMBAT = {
   AEGIS_SHIELD_LIGHT_REDUCTION: 0.72,
   ACID_DOT_DURATION: 3.0,
   ACID_DOT_TICK: 0.5,
-  LOW_HP_THRESHOLD: 0.4,
+  LOW_HP_THRESHOLD: 0.35,
+  /** v1.1 Relic internal cooldowns & global damage/crit caps */
+  POGO_DASH_RESET_ICD_SEC: 1.2,
+  POST_DASH_CRIT_ICD_SEC: 2.5,
+  HAMMER_THUNDER_ICD_SEC: 0.45,
+  CRIT_CHANCE_CAP: 0.75,
+  CRIT_DAMAGE_CAP: 2.35,
+  DAMAGE_BONUS_SOFT_CAP_THRESHOLD: 1.0,
+  DAMAGE_BONUS_SOFT_CAP_SLOPE: 0.45,
+  DAMAGE_BONUS_HARD_CAP: 1.75,
   /** v5.0 Trial Obelisk duration in seconds */
   TRIAL_DURATION_SEC: 45,
   /** v5.0 Spore Kamikaze launched bomb friendly-fire damage */
@@ -134,9 +151,12 @@ export const COMBAT = {
   SPORE_BOMB_BOSS_STAGGER: 55,
   /** v5.0 / v7.0 Gravity Weaver & Frost Matrix slow factor */
   GRAVITY_SLOW_MULT: 0.65,
-  /** v7.0 Poise break wakeup hyperarmor & parry counter windup */
-  POISE_WAKEUP_DURATION_SEC: 1.15,
-  POISE_WAKEUP_POISE_DR: 0.8,
+  /** v7.0 / v1.1 Poise break wakeup hyperarmor, light enemy hitstun limit & parry counter windup */
+  POISE_WAKEUP_DURATION_SEC: 1.35,
+  POISE_WAKEUP_LIGHT_DURATION_SEC: 1.05,
+  POISE_WAKEUP_POISE_DR: 0.85,
+  LIGHT_ENEMY_HITSTUN_LIMIT: 4,
+  HITSTUN_CHAIN_RESET_SEC: 0.85,
   PARRY_COUNTER_WINDUP_SEC: 0.28,
 } as const;
 
@@ -144,11 +164,30 @@ export const COMBAT = {
 // v8.0 NANO-FLASK, UNPARRYABLE PROBABILITY, 8-WAY DASH-SLASH, FREE CHARGE & EVOLUTION
 // ============================================================================
 
-/** Canonical top-level aliases for v8.0 free-charge tuning */
-export const CHARGE_RESET_COOLDOWN = COMBAT.CHARGE_RESET_COOLDOWN; // 0.22s
+/** Canonical top-level aliases for free-charge tuning */
+export const CHARGE_RESET_COOLDOWN = COMBAT.CHARGE_RESET_COOLDOWN; // 0.65s
 export const CHARGE_MOVE_SPEED_BLADE = COMBAT.CHARGE_MOVE_SPEED_BLADE; // 1.0
 export const CHARGE_MOVE_SPEED_HAMMER = COMBAT.CHARGE_MOVE_SPEED_HAMMER; // 0.42
-export const BLADE_CHARGE_TIME = COMBAT.BLADE_CHARGE_TIME; // 0.68s
+export const BLADE_CHARGE_TIME = COMBAT.BLADE_CHARGE_TIME; // 0.78s
+
+/**
+ * v1.1 Unified Additive Damage Bonus Pool Soft Cap:
+ * - bonusPool <= +100% (2.0x): 100% full effect
+ * - overflow > +100%: scaled by 0.45x
+ * - hard cap: +175% (total 2.75x)
+ */
+export function computeSoftCappedDamageMult(bonusPool: number): number {
+  if (!Number.isFinite(bonusPool) || bonusPool <= 0) {
+    return Math.max(0.25, 1 + (Number.isFinite(bonusPool) ? bonusPool : 0));
+  }
+  const effectiveBonus =
+    bonusPool <= COMBAT.DAMAGE_BONUS_SOFT_CAP_THRESHOLD
+      ? bonusPool
+      : COMBAT.DAMAGE_BONUS_SOFT_CAP_THRESHOLD +
+        (bonusPool - COMBAT.DAMAGE_BONUS_SOFT_CAP_THRESHOLD) *
+          COMBAT.DAMAGE_BONUS_SOFT_CAP_SLOPE;
+  return 1 + Math.min(COMBAT.DAMAGE_BONUS_HARD_CAP, effectiveBonus);
+}
 
 /** v8.0 Nano-Flask portable healing system constants */
 export const FLASK_CONFIG = {
@@ -312,15 +351,15 @@ export const CHARGE_LEVEL_CONFIG: Record<ChargeEvolutionLevel, ChargeEvolutionTi
     level: 2,
     name: '二阶·残月重奏',
     title: '二阶·残月重奏',
-    shortEffect: '蓄力+20% / 半月斩+22%与0.14s残影二段 / 裂风+25%电离灼烧 / 重锤震波+25%',
+    shortEffect: '蓄力+10% / 半月斩+22%与0.14s残影二段(30%) / 裂风+25%电离灼烧 / 重锤震波+25%',
     description:
-      '蓄力速度 +20%；霓虹刃半月斩范围 +22% 并于 0.14s 后追击 45% 伤害青紫残影重奏斩；对空裂风波尺寸 +25% 且留存电离灼烧轨迹；磁轨锤震波范围与伤害 +25%。',
+      '蓄力速度 +10%；霓虹刃半月斩范围 +22% 并于 0.14s 后追击 30% 伤害青紫残影重奏斩；对空裂风波尺寸 +25% 且留存电离灼烧轨迹；磁轨锤震波范围与伤害 +25%。',
     accentColor: PALETTE.CHARGE_ECHO_VIOLET,
-    chargeSpeedBonus: 0.20,
+    chargeSpeedBonus: 0.10,
     cleaveRangeMult: 1.22,
     cleaveHasEcho: true,
     cleaveEchoDelaySec: 0.14,
-    cleaveEchoDamageRatio: 0.45,
+    cleaveEchoDamageRatio: 0.30,
     cleaveDualFullMoon: false,
     cleaveTriggersDimCut: false,
     cleaveDimCutDelaySec: 0,
@@ -332,33 +371,33 @@ export const CHARGE_LEVEL_CONFIG: Record<ChargeEvolutionLevel, ChargeEvolutionTi
     hammerShockwaveDamageMult: 1.25,
     hammerSpawnsTwinLightningPillars: false,
     hammerLightningPillarDamageMult: 0,
-    upgradeBaseCost: 95,
+    upgradeBaseCost: 110,
   },
   3: {
     level: 3,
     name: '三阶·次元满月奥义',
     title: '三阶·次元满月奥义',
-    shortEffect: '蓄力+35% / 赤青双满月+次元斩 / 双联交叉巨浪 / 重锤双高压轨道落雷柱',
+    shortEffect: '蓄力+18% / 赤青双满月+24%次元斩 / 双联交叉巨浪 / 重锤双48%轨道雷柱',
     description:
-      '蓄力速度 +35%；霓虹刃半月斩升华赤青双满月奥义并对命中目标追加延时次元斩；对空裂风波释放双联交叉巨型剑浪；磁轨锤落地召唤双高压轨道电磁雷柱。',
+      '蓄力速度 +18%；霓虹刃半月斩升华赤青双满月奥义并对命中目标追加 24% 延时次元斩；对空裂风波释放双联交叉巨型剑浪；磁轨锤落地召唤双 48% 伤害高压轨道电磁雷柱（第二幕起开放）。',
     accentColor: PALETTE.SPIRE_CRIMSON,
-    chargeSpeedBonus: 0.35,
+    chargeSpeedBonus: 0.18,
     cleaveRangeMult: 1.38,
     cleaveHasEcho: true,
     cleaveEchoDelaySec: 0.14,
-    cleaveEchoDamageRatio: 0.50,
+    cleaveEchoDamageRatio: 0.32,
     cleaveDualFullMoon: true,
     cleaveTriggersDimCut: true,
     cleaveDimCutDelaySec: 0.26,
-    cleaveDimCutDamageRatio: 0.38,
+    cleaveDimCutDamageRatio: 0.24,
     risingWaveSizeMult: 1.40,
     risingWaveIonTrail: true,
     risingWaveTwinCross: true,
     hammerShockwaveRangeMult: 1.38,
     hammerShockwaveDamageMult: 1.40,
     hammerSpawnsTwinLightningPillars: true,
-    hammerLightningPillarDamageMult: 0.80,
-    upgradeBaseCost: 140,
+    hammerLightningPillarDamageMult: 0.48,
+    upgradeBaseCost: 170,
   },
 };
 
